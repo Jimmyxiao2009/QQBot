@@ -31,7 +31,7 @@ jobs:
       - name: Static source checks
         run: python3 scripts/check-source.py
       - name: Format verification
-        run: dotnet format QQBot.slnx --verify-no-changes --no-restore
+        run: dotnet format QQBot.slnx --verify-no-changes --no-restore --severity error
       - name: Build
         run: dotnet build QQBot.slnx --configuration Release --no-restore
       - name: Test managed projects

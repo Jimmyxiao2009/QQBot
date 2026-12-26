@@ -16,6 +16,7 @@ As of 2026-12-26, QQBot has an alpha source implementation and CI/package config
 | --- | --- | --- |
 | Structured XML/JSON/YAML and solution project-reference checks | Passed | `python3 scripts/check-source.py`; static only |
 | Non-vendored `git diff --check` | Passed | Third-party micro-ecc whitespace preserved verbatim |
+| Packaging shell syntax and macOS plist template | Passed | `bash -n scripts/package.sh`; static XML parse; no package was built |
 | Native all-path static vector inventory | Passed | 491 current-source paths match 491 upstream paths; C tests not executed |
 | Independent static security review | Passed | `INDEPENDENT-REVIEW.md` and `REVIEW-RESOLUTION.md`; not a build result |
 | Local .NET build | Skipped | User explicitly prohibited local compilation |

@@ -42,6 +42,8 @@ if [[ "$kind" == desktop && "$rid" == osx-* ]]; then
 <key>CFBundleName</key><string>QQBot</string>
 <key>CFBundleExecutable</key><string>QQBot.Desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -56,7 +58,17 @@ else
   fi
 fi
 
-sha256sum "${output}/${name}.tar.gz" 2>/dev/null || sha256sum "${output}/${name}.zip" > "${output}/${name}.zip.sha256"
+checksum_file() {
+  local file="$1"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$file" > "$file.sha256"
+  else
+    shasum -a 256 "$file" > "$file.sha256"
+  fi
+}
+
 if [[ -f "${output}/${name}.tar.gz" ]]; then
-  sha256sum "${output}/${name}.tar.gz" > "${output}/${name}.tar.gz.sha256"
+  checksum_file "${output}/${name}.tar.gz"
+else
+  checksum_file "${output}/${name}.zip"
 fi

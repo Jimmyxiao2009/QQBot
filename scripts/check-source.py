@@ -46,6 +46,19 @@ if solution.exists():
         if not target.exists():
             errors.append(f"QQBot.slnx: missing project {target}")
 
+package_script = root / "scripts" / "package.sh"
+if package_script.exists():
+    package_text = package_script.read_text(encoding="utf-8")
+    plist_start = package_text.find("<plist")
+    plist_end = package_text.find("</plist>", plist_start)
+    if plist_start < 0 or plist_end < 0:
+        errors.append("scripts/package.sh: missing macOS Info.plist template")
+    else:
+        try:
+            ET.fromstring(package_text[plist_start:plist_end + len("</plist>")])
+        except ET.ParseError as exc:
+            errors.append(f"scripts/package.sh: invalid macOS Info.plist: {exc}")
+
 for path in (root / "src").rglob("*.cs"):
     text = path.read_text(encoding="utf-8-sig")
     for pattern in [r"Windows\.Storage", r"Windows\.UI", r"Windows\.Web\.Http", r"CoreDispatcher", r"ms-appdata", r"ServerCertificateCustomValidationCallback\s*=\s*[^=]"]:
