@@ -13,7 +13,7 @@ Updated: 2026-12-26. Status: active alpha development. This file is the continui
 ## Repository state
 
 - Independent Git repository at `/root/workspace/QQBot`, branch `main`.
-- Source checkpoint `f5768b3` was committed locally with repository-only identity `QQBot Development Agent <qqbot-agent@localhost>`; no `origin` exists and nothing was pushed.
+- Private remote `origin` is `https://github.com/Jimmyxiao2009/QQBot.git`; branch `main` was pushed at the user's explicit request. Source checkpoint `f5768b3` and later commits use repository-only identity `QQBot Development Agent <qqbot-agent@localhost>`.
 - `upstream/master` retains the reviewed QQWP commit `efb4b78fb1b1b3ff2b0f50d4a82a56d3e46b33fa`.
 - `.upstream/` contains read-only review clones and is ignored by Git.
 - Native C sources are vendored without algorithm translation; licenses preserved.
@@ -50,7 +50,7 @@ Updated: 2026-12-26. Status: active alpha development. This file is the continui
 1. Read `git status`, recent commits, this file, `ARCHITECTURE-CONTRACT.md`, and `ACCEPTANCE.md`.
 2. Inspect unfinished Timeline tree `tree-c885efd4b00cfcdf`; do not mark tasks done based only on generated files.
 3. Check agent results and outstanding integration points. Re-run static inspection only; no local compilation.
-4. Reconcile project references and public interfaces, then run GitHub Actions when a remote is available. This task has not created or pushed a remote.
+4. Reconcile project references and public interfaces, then run GitHub Actions. The private remote exists, but the first CI and CodeQL runs were blocked before job startup by GitHub billing/spending-limit enforcement; see `ACCEPTANCE.md`.
 5. Record exact CI run URLs/results, platform/RID status and real-QQ blockers.
 6. Review `docs/INDEPENDENT-REVIEW.md` together with `docs/REVIEW-RESOLUTION.md`; the latter records intentional limitations such as the Int64 message-ID extension and unsigned artifacts.
 

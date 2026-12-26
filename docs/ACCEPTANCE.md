@@ -20,7 +20,8 @@ As of 2026-12-26, QQBot has an alpha source implementation and CI/package config
 | Native all-path static vector inventory | Passed | 491 current-source paths match 491 upstream paths; C tests not executed |
 | Independent static security review | Passed | `INDEPENDENT-REVIEW.md` and `REVIEW-RESOLUTION.md`; not a build result |
 | Local .NET build | Skipped | User explicitly prohibited local compilation |
-| GitHub Actions build/test | Not Verified | Workflow/remote run pending |
+| GitHub Actions build/test | Blocked | Private remote push succeeded; CI run [51958459827](https://github.com/Jimmyxiao2009/QQBot/actions/runs/51958459827) was rejected before job startup: recent account payments failed or spending limit needs increase |
+| GitHub CodeQL analysis | Blocked | Run [51958459861](https://github.com/Jimmyxiao2009/QQBot/actions/runs/51958459861) was rejected before job startup for the same billing/spending-limit reason |
 | Native 491 upstream vectors in QQBot | Not Verified | Preserved vectors; CI execution pending |
 | Windows x64/ARM64 packages | Not Verified | Actions runner required |
 | Linux x64/ARM64 packages | Not Verified | Actions runner required |
