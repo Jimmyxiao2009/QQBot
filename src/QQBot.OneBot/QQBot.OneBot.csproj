@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>QQBot.OneBot</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Api/ApiCatalog.g.cs" Condition="'$(EnableGeneratedApiCatalog)' == 'false'" />
+  </ItemGroup>
+</Project>

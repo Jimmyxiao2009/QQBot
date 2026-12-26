@@ -1,0 +1,55 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="QQBot.Desktop.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#202127" />
+          <SolidColorBrush x:Key="CardBrush" Color="#292b32" />
+          <SolidColorBrush x:Key="NavBrush" Color="#191a1f" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#aeb2bd" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#e55353" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="SurfaceBrush" Color="#f3f4f7" />
+          <SolidColorBrush x:Key="CardBrush" Color="#ffffff" />
+          <SolidColorBrush x:Key="NavBrush" Color="#e7eaf0" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#555c68" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#bd2c2c" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <Style Selector="Border.card">
+        <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="18" />
+      </Style>
+      <Style Selector="TextBlock.h1">
+        <Setter Property="FontSize" Value="25" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </Style>
+      <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+      <Style Selector="Button">
+        <Setter Property="Padding" Value="12,7" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+      </Style>
+      <Style Selector="TextBox">
+        <Setter Property="Padding" Value="8,6" />
+      </Style>
+      <Style Selector="DataGrid">
+        <Setter Property="AutoGenerateColumns" Value="False" />
+        <Setter Property="CanUserReorderColumns" Value="False" />
+        <Setter Property="GridLinesVisibility" Value="Horizontal" />
+        <Setter Property="IsReadOnly" Value="True" />
+      </Style>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://QQBot.Desktop/Assets/AppStyles.axaml" />
+  </Application.Styles>
+</Application>

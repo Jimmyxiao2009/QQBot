@@ -1,0 +1,24 @@
+[Unit]
+Description=QQBot OneBot 11 headless endpoint
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=qqbot
+Group=qqbot
+WorkingDirectory=/opt/qqbot
+ExecStart=/opt/qqbot/qqbot run --config /etc/qqbot/qqbot.json
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+KillMode=mixed
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/qqbot
+Environment=DOTNET_gcServer=1
+
+[Install]
+WantedBy=multi-user.target

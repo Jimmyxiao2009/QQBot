@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:QQBot.Desktop.ViewModels"
+             x:Class="QQBot.Desktop.Views.SettingsView" x:DataType="vm:SettingsViewModel">
+  <StackPanel Spacing="14">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h1" Text="{DynamicResource SettingsTitle}" />
+      <TextBlock Classes="muted" Text="{DynamicResource SettingsSubtitle}" />
+    </StackPanel>
+    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto">
+      <Border Classes="card" Grid.Column="0" Margin="0,0,8,8">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="section" Text="{DynamicResource Appearance}" />
+          <TextBlock Text="{DynamicResource Theme}" Classes="muted" />
+          <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.ThemeKinds}" SelectedItem="{Binding Theme, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+          <TextBlock Text="{DynamicResource Language}" Classes="muted" />
+          <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.LanguageKinds}" SelectedItem="{Binding Language, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" Grid.Column="1" Margin="8,0,0,8">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{DynamicResource HostConnection}" />
+          <Grid ColumnDefinitions="2*,*" >
+            <StackPanel Margin="0,0,6,0" Spacing="4"><TextBlock Text="{DynamicResource Host}" Classes="muted" /><TextBox Text="{Binding Host, Mode=TwoWay}" /></StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="{DynamicResource Port}" Classes="muted" /><TextBox Text="{Binding Port, Mode=TwoWay}" /></StackPanel>
+          </Grid>
+          <TextBox Text="{Binding UnixSocket, Mode=TwoWay}" Watermark="{DynamicResource UnixSocket}" />
+          <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{DynamicResource TimeoutSeconds}" VerticalAlignment="Center" /><TextBox Width="80" Text="{Binding TimeoutSeconds, Mode=TwoWay}" /></StackPanel>
+          <TextBlock Text="{DynamicResource TokenStatus}" Classes="muted" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" Grid.Column="0" Margin="0,0,8,8">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{DynamicResource Directories}" />
+          <TextBlock Text="{DynamicResource ExportDirectory}" Classes="muted" />
+          <Grid ColumnDefinitions="*,Auto"><TextBox Text="{Binding ExportDirectory, Mode=OneWay}" IsReadOnly="True" /><Button Grid.Column="1" Content="{DynamicResource Browse}" Command="{Binding BrowseCommand}" /></Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{DynamicResource LogBuffer}" VerticalAlignment="Center" /><TextBox Width="90" Text="{Binding LogBuffer, Mode=TwoWay}" /></StackPanel>
+          <TextBlock Text="{DynamicResource ClientLogLevel}" Classes="muted" />
+          <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.LogLevelKinds}" SelectedItem="{Binding ClientLogLevel, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+          <TextBlock Text="{DynamicResource LogLevelHint}" Classes="muted" />
+          <Button Content="{DynamicResource ClearCache}" Command="{Binding ClearCacheCommand}" HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" Grid.Column="1" Margin="8,0,0,8">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{DynamicResource Backup}" />
+          <TextBlock Text="{DynamicResource BackupHint}" Classes="muted" />
+          <WrapPanel><Button Content="{DynamicResource Export}" Command="{Binding ExportSettingsCommand}" /><Button Content="{DynamicResource Import}" Command="{Binding ImportSettingsCommand}" /></WrapPanel>
+        </StackPanel>
+      </Border>
+      <Border Classes="card" Grid.ColumnSpan="2">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="section" Text="{DynamicResource Version}" />
+          <StackPanel Orientation="Horizontal" Spacing="24">
+            <TextBlock Text="{DynamicResource VersionLabel}" Classes="muted" />
+            <TextBlock Text="{Binding ClientVersion}" />
+          </StackPanel>
+          <WrapPanel>
+            <Button Content="{DynamicResource Save}" Command="{Binding SaveCommand}" />
+            <Button Content="{DynamicResource HostValidate}" Command="{Binding ValidateHostCommand}" />
+            <Button Content="{DynamicResource HostExport}" Command="{Binding ExportHostCommand}" />
+          </WrapPanel>
+          <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Classes="muted" />
+          <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>

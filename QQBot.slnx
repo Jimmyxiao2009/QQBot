@@ -1,0 +1,19 @@
+<Solution>
+  <Project Path="src/QQBot.Core/QQBot.Core.csproj" />
+  <Project Path="src/QQBot.Native/QQBot.Native.csproj" />
+  <Project Path="src/QQBot.Protocol/QQBot.Protocol.csproj" />
+  <Project Path="src/QQBot.OneBot/QQBot.OneBot.csproj" />
+  <Project Path="src/QQBot.Transport/QQBot.Transport.csproj" />
+  <Project Path="src/QQBot.Host/QQBot.Host.csproj" />
+  <Project Path="src/QQBot.Desktop/QQBot.Desktop.csproj" />
+  <Project Path="src/QQBot.Cli/QQBot.Cli.csproj" />
+  <Project Path="src/QQBot.Sdk/QQBot.Sdk.csproj" />
+  <Project Path="tests/QQBot.Core.Tests/QQBot.Core.Tests.csproj" />
+  <Project Path="tests/QQBot.Native.Tests/QQBot.Native.Tests.csproj" />
+  <Project Path="tests/QQBot.Protocol.Tests/QQBot.Protocol.Tests.csproj" />
+  <Project Path="tests/QQBot.OneBot.Tests/QQBot.OneBot.Tests.csproj" />
+  <Project Path="tests/QQBot.Transport.Tests/QQBot.Transport.Tests.csproj" />
+  <Project Path="tests/QQBot.Integration.Tests/QQBot.Integration.Tests.csproj" />
+  <Project Path="tests/QQBot.Sdk.Tests/QQBot.Sdk.Tests.csproj" />
+  <Project Path="tests/QQBot.Host.Tests/QQBot.Host.Tests.csproj" />
+</Solution>

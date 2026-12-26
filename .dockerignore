@@ -1,0 +1,14 @@
+.git
+.upstream
+**/bin
+**/obj
+artifacts/native-build/
+artifacts/native/
+artifacts/publish/
+artifacts/packages/
+artifacts/codeql-native/
+tests
+docs
+**/*.db*
+**/secrets.json
+.env

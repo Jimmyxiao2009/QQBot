@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Source quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+      - name: Restore
+        run: dotnet restore QQBot.slnx
+      - name: Static source checks
+        run: python3 scripts/check-source.py
+      - name: Format verification
+        run: dotnet format QQBot.slnx --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build QQBot.slnx --configuration Release --no-restore
+      - name: Test managed projects
+        run: dotnet test tests/QQBot.Core.Tests/QQBot.Core.Tests.csproj --configuration Release --no-build --logger trx --logger "console;verbosity=normal"
+      - name: Dependency vulnerability audit
+        run: dotnet list package --vulnerable --include-transitive
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  platform:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, runner: windows-2025, label: Windows x64, cmake_arch: x64 }
+          - { rid: win-arm64, runner: windows-11-arm, label: Windows ARM64, cmake_arch: ARM64 }
+          - { rid: linux-x64, runner: ubuntu-24.04, label: Linux x64, cmake_arch: '' }
+          - { rid: linux-arm64, runner: ubuntu-24.04-arm, label: Linux ARM64, cmake_arch: '' }
+          - { rid: osx-x64, runner: macos-15-intel, label: macOS x64, cmake_arch: '' }
+          - { rid: osx-arm64, runner: macos-15, label: macOS ARM64, cmake_arch: '' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: true
+      - name: Configure native library
+        shell: bash
+        run: |
+          cmake -S src/QQBot.Native -B artifacts/native-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/artifacts/native/${{ matrix.rid }}" -DCMAKE_INSTALL_BINDIR=bin -DCMAKE_INSTALL_LIBDIR=lib -DQQWP_WITH_WEBP=OFF ${{ matrix.cmake_arch != '' && format('-A {0}', matrix.cmake_arch) || '' }}
+      - name: Build native library
+        run: cmake --build artifacts/native-build --config Release --parallel
+      - name: Run native vectors
+        run: ctest --test-dir artifacts/native-build -C Release --output-on-failure
+      - name: Install native library
+        run: cmake --install artifacts/native-build --config Release
+      - name: Export native path
+        shell: bash
+        run: |
+          if [[ "${{ matrix.rid }}" == win-* ]]; then
+            echo "QQWP_NATIVE_LIBRARY=$PWD/artifacts/native/${{ matrix.rid }}/bin/qqwp_native.dll" >> "$GITHUB_ENV"
+          elif [[ "${{ matrix.rid }}" == osx-* ]]; then
+            echo "QQWP_NATIVE_LIBRARY=$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.dylib" >> "$GITHUB_ENV"
+          else
+            echo "QQWP_NATIVE_LIBRARY=$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.so" >> "$GITHUB_ENV"
+          fi
+      - name: Restore and build
+        run: dotnet build QQBot.slnx --configuration Release --runtime "${{ matrix.rid }}" --self-contained true
+      - name: Test with real native ABI
+        env:
+          QQWP_REQUIRE_NATIVE: '1'
+        run: dotnet test QQBot.slnx --configuration Release --runtime "${{ matrix.rid }}" --no-build --logger trx --logger "console;verbosity=normal"
+      - name: Publish Headless
+        run: dotnet publish src/QQBot.Cli/QQBot.Cli.csproj --configuration Release --runtime "${{ matrix.rid }}" --self-contained true --output artifacts/publish/headless
+      - name: Publish Desktop
+        run: dotnet publish src/QQBot.Desktop/QQBot.Desktop.csproj --configuration Release --runtime "${{ matrix.rid }}" --self-contained true --output artifacts/publish/desktop
+      - name: Package
+        shell: bash
+        run: |
+          if [[ "${{ matrix.rid }}" == win-* ]]; then native="$PWD/artifacts/native/${{ matrix.rid }}/bin/qqwp_native.dll";
+          elif [[ "${{ matrix.rid }}" == osx-* ]]; then native="$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.dylib";
+          else native="$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.so"; fi
+          bash scripts/package.sh "${{ matrix.rid }}" headless "$PWD/artifacts/publish/headless" "$native"
+          bash scripts/package.sh "${{ matrix.rid }}" desktop "$PWD/artifacts/publish/desktop" "$native"
+      - name: Headless smoke test
+        shell: bash
+        run: |
+          if [[ "${{ matrix.rid }}" == win-* ]]; then artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot.exe version;
+          elif [[ "${{ matrix.rid }}" == osx-* ]]; then artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot version;
+          else artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot version; fi
+      - name: Build Docker image without publishing
+        if: startsWith(matrix.rid, 'linux-')
+        shell: bash
+        run: |
+          platform=linux/amd64
+          if [[ "${{ matrix.rid }}" == linux-arm64 ]]; then platform=linux/arm64; fi
+          docker build --platform "$platform" --build-arg QQBOT_ARTIFACT_DIR="artifacts/stage/qqbot-headless-${{ matrix.rid }}" -t "qqbot:test-${{ matrix.rid }}" .
+          docker save "qqbot:test-${{ matrix.rid }}" -o "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar"
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qqbot-${{ matrix.rid }}
+          path: |
+            artifacts/packages/**
+            artifacts/*.docker.tar
+            artifacts/native/${{ matrix.rid }}/**
+            **/*.trx
+          if-no-files-found: warn
+          retention-days: 14

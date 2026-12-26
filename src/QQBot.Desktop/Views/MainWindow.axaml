@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:QQBot.Desktop.ViewModels"
+        xmlns:views="using:QQBot.Desktop.Views"
+        x:Class="QQBot.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{Binding Title}" Width="1280" Height="820" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <DataTemplate DataType="vm:OverviewViewModel"><views:OverviewView /></DataTemplate>
+    <DataTemplate DataType="vm:AccountsViewModel"><views:AccountsView /></DataTemplate>
+    <DataTemplate DataType="vm:ConnectionsViewModel"><views:ConnectionsView /></DataTemplate>
+    <DataTemplate DataType="vm:LogsViewModel"><views:LogsView /></DataTemplate>
+    <DataTemplate DataType="vm:ApiDebuggerViewModel"><views:ApiDebuggerView /></DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
+  </Window.Resources>
+  <Grid Classes="shell" ColumnDefinitions="220,*" RowDefinitions="64,*">
+      <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" Background="{DynamicResource NavBrush}" BorderBrush="#353740" BorderThickness="0,0,1,0">
+      <DockPanel Margin="0,18,0,12">
+        <StackPanel DockPanel.Dock="Top" Margin="20,0,12,20" Spacing="4">
+          <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{DynamicResource Version}" Classes="muted" />
+          <TextBlock Text="0.1.0-alpha.1" Classes="muted" />
+        </StackPanel>
+        <ListBox Classes="nav-item" DockPanel.Dock="Top" ItemsSource="{Binding Navigations}" SelectedItem="{Binding SelectedNavigation, Mode=TwoWay}"
+                 Background="Transparent" BorderThickness="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:NavigationItem">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel DockPanel.Dock="Bottom" Margin="16,8,12,0" Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Ellipse Width="9" Height="9" Fill="#58c472">
+              IsVisible="{Binding IsConnected}"
+            </Ellipse>
+            <Ellipse Width="9" Height="9" Fill="#e55353" IsVisible="{Binding !IsConnected}" />
+            <TextBlock Text="{Binding ConnectionText}" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Text="{Binding Endpoint}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding ConnectionMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="11" TextWrapping="Wrap" MaxHeight="70" />
+          <Button Content="{DynamicResource Connect}" Command="{Binding ConnectCommand}" HorizontalAlignment="Stretch" />
+          <Button Content="{DynamicResource Disconnect}" Command="{Binding DisconnectCommand}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Column="1" Grid.Row="0" ColumnDefinitions="*,Auto" Margin="24,0">
+      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="{DynamicResource Refresh}" Command="{Binding RefreshAllCommand}" />
+        <ProgressBar IsIndeterminate="True" Width="100" IsVisible="{Binding IsBusy}" Margin="8,0" />
+      </StackPanel>
+    </Grid>
+    <ScrollViewer Grid.Column="1" Grid.Row="1" Margin="20,12,24,24" HorizontalScrollBarVisibility="Disabled">
+      <ContentControl Content="{Binding CurrentView}" />
+    </ScrollViewer>
+  </Grid>
+</Window>

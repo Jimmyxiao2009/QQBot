@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <Description>Portable P/Invoke boundary for the upstream QQWP native algorithms.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="QQBot.Native.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:QQBot.Desktop.ViewModels"
+             x:Class="QQBot.Desktop.Views.OverviewView" x:DataType="vm:OverviewViewModel">
+  <StackPanel Spacing="16">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h1" Text="{DynamicResource OverviewTitle}" />
+      <TextBlock Classes="muted" Text="{DynamicResource OverviewSubtitle}" />
+    </StackPanel>
+    <Border Classes="card" IsVisible="{Binding !IsConnected}">
+      <TextBlock Text="{DynamicResource EmptyState}" Classes="muted" />
+    </Border>
+    <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto">
+      <Border Classes="card" Margin="0,0,10,10"><StackPanel><TextBlock Text="{DynamicResource Accounts}" Classes="muted" /><TextBlock Text="{Binding Accounts}" FontSize="26" /></StackPanel></Border>
+      <Border Classes="card" Margin="0,0,10,10"><StackPanel><TextBlock Text="{DynamicResource Online}" Classes="muted" /><TextBlock Text="{Binding Online}" FontSize="26" /></StackPanel></Border>
+      <Border Classes="card" Margin="0,0,10,10"><StackPanel><TextBlock Text="{DynamicResource Connections}" Classes="muted" /><TextBlock Text="{Binding Connections}" FontSize="26" /></StackPanel></Border>
+      <Border Classes="card" Margin="0,0,0,10"><StackPanel><TextBlock Text="{DynamicResource EventsPerMinute}" Classes="muted" /><TextBlock Text="{Binding EventsPerMinute}" FontSize="26" /></StackPanel></Border>
+      <Border Classes="card" Margin="0,0,10,0"><StackPanel><TextBlock Text="{DynamicResource ApiCalls}" Classes="muted" /><TextBlock Text="{Binding ApiCalls}" FontSize="26" /></StackPanel></Border>
+      <Border Classes="card" Margin="0,0,10,0"><StackPanel><TextBlock Text="{DynamicResource Errors}" Classes="muted" /><TextBlock Text="{Binding Errors}" FontSize="26" /></StackPanel></Border>
+      <Border Classes="card" Margin="0,0,10,0"><StackPanel><TextBlock Text="{DynamicResource Memory}" Classes="muted" /><TextBlock Text="{Binding Memory}" FontSize="26" /></StackPanel></Border>
+      <Border Classes="card" Margin="0"><StackPanel><TextBlock Text="{DynamicResource Uptime}" Classes="muted" /><TextBlock Text="{Binding Uptime}" FontSize="20" /></StackPanel></Border>
+    </Grid>
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="section" Text="{DynamicResource HostVersion}" />
+        <StackPanel Orientation="Horizontal" Spacing="24">
+          <TextBlock Text="{Binding HostVersion}" />
+          <TextBlock Text="{Binding LastUpdated}" Classes="muted" />
+        </StackPanel>
+        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+        <Expander Header="{DynamicResource Result}" HorizontalAlignment="Stretch">
+          <TextBox Text="{Binding SummaryJson, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                   TextWrapping="NoWrap" FontFamily="Cascadia Mono,Consolas,monospace" MinHeight="180" />
+        </Expander>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

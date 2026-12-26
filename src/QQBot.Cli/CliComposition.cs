@@ -1,0 +1,139 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using QQBot.Core.Events;
+using QQBot.Core.Identity;
+using QQBot.Core.Protocol;
+using QQBot.Core.Storage;
+using QQBot.Host;
+using QQBot.Host.Connections;
+using QQBot.Host.Events;
+using QQBot.Host.OneBot;
+using QQBot.Host.Resources;
+using QQBot.Native;
+using QQBot.OneBot;
+using QQBot.Protocol;
+using QQBot.Protocol.Network;
+using QQBot.Transport;
+
+namespace QQBot.Cli;
+
+/// <summary>Real protocol composition. No login success is simulated; native failures remain visible.</summary>
+public sealed class CliComposition : IDisposable
+{
+    private readonly string _dataDirectory;
+    private readonly HttpClient _http;
+    private HostRuntime? _runtime;
+    private readonly ConcurrentDictionary<AccountId, Lazy<ProtocolEntry>> _protocols = new();
+    private readonly ConcurrentDictionary<AccountId, Lazy<AccountResources>> _accounts = new();
+    private readonly ConcurrentDictionary<AccountId, OneBotAccountEventHub> _hubs = new();
+    private readonly Lazy<SqliteDatabase> _messageDatabase;
+    private readonly SafeResourceLoader _resources;
+
+    private CliComposition(HostApplicationBuilder builder, HttpClient http)
+    {
+        _dataDirectory = builder.DataDirectory;
+        _http = http;
+        _messageDatabase = new(() => new SqliteDatabase(Path.Combine(_dataDirectory, "storage", "onebot-message-ids.db")));
+        _resources = new SafeResourceLoader(builder.Configuration.Resources);
+    }
+
+    public static CliComposition Create(HostApplicationBuilder builder)
+    {
+        var http = new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = System.Net.DecompressionMethods.None
+        }) { Timeout = TimeSpan.FromSeconds(15) };
+        var composition = new CliComposition(builder, http);
+
+        builder.UseProtocolFactory((runtime, accountId) =>
+        {
+            composition._runtime = runtime;
+            return composition.GetProtocol(runtime, accountId);
+        });
+        // Supervisor is the sole protocol.Events consumer. It synchronously fans realtime
+        // BotEvents out to this per-account publisher; no second channel consumer exists.
+        builder.AddAccountEventPublisherFactory((runtime, accountId) =>
+        {
+            composition._runtime = runtime;
+            var account = AccountId.Create(accountId);
+            return new AccountEventPublisher(composition.GetAccountResources(runtime, account).Projector);
+        });
+        foreach (var configuration in builder.Configuration.Connections.Where(x => x.Kind.Equals("onebot", StringComparison.OrdinalIgnoreCase)))
+        {
+            builder.AddConnectionFactory(runtime =>
+            {
+                composition._runtime = runtime;
+                var account = AccountId.Create(configuration.AccountId);
+                var resources = composition.GetAccountResources(runtime, account);
+                var hub = composition._hubs.GetOrAdd(account, _ => new OneBotAccountEventHub(resources.Projector));
+                return UnifiedOneBotConnection.FromConfiguration(configuration, resources.Api, resources.Projector,
+                    resources.QuickOperations, selfId: null, stateSink: NullTransportStateSink.Instance, accountEvents: hub);
+            });
+        }
+        builder.UseApiInvoker(async (accountId, action, parameters, cancellationToken) =>
+        {
+            var runtime = composition._runtime ?? throw new InvalidOperationException("Host runtime stores are not available.");
+            var resources = composition.GetAccountResources(runtime, accountId);
+            var response = await resources.Api.HandleAsync(new OneBotRequest
+            {
+                Action = action, Params = parameters, CancellationToken = cancellationToken
+            }, cancellationToken);
+            if (response.Status is not ("ok" or "async")) throw new InvalidOperationException(response.Wording);
+            return response.Data?.Clone() ?? JsonSerializer.SerializeToElement<object?>(null);
+        });
+        return composition;
+    }
+
+    private AccountResources GetAccountResources(HostRuntime runtime, AccountId accountId)
+    {
+        return _accounts.GetOrAdd(accountId, id => new Lazy<AccountResources>(() =>
+        {
+            var protocol = GetProtocol(runtime, id);
+            var ids = new MessageIdStore(_messageDatabase.Value);
+            var projector = new OneBotEventProjector(protocol, id, ids, _resources);
+            return new AccountResources(protocol, ids, projector,
+                new QQBotOneBotApiHandler(protocol, id, ids, _resources),
+                new QQBotOneBotQuickOperationHandler(protocol, id, ids, _resources));
+        })).Value;
+    }
+
+    private IQQProtocol GetProtocol(HostRuntime runtime, AccountId accountId)
+    {
+        return _protocols.GetOrAdd(accountId, id => new Lazy<ProtocolEntry>(() =>
+        {
+            // Each account has independent device identity and signer state. The account id
+            // is hashed so configuration identifiers never become filesystem path components.
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id.Value))).ToLowerInvariant();
+            var signer = new NativeSignerSession(new FileDeviceMaterialStore(
+                Path.Combine(_dataDirectory, "security", "accounts", hash, "device-material.bin")));
+            var crypto = new NativeQqCrypto(signer);
+            var protocol = new QqProtocol(id, crypto, () => new SsoTransport(crypto),
+                runtime.AccountStore, runtime.Credentials, _http);
+            return new ProtocolEntry(signer, protocol);
+        })).Value.Protocol;
+    }
+
+    public void Dispose()
+    {
+        _http.Dispose();
+        foreach (var hub in _hubs.Values) hub.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        foreach (var account in _accounts.Values)
+            if (account.IsValueCreated) account.Value.Projector.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        foreach (var entry in _protocols.Values)
+            if (entry.IsValueCreated) entry.Value.Signer.Dispose();
+        if (_messageDatabase.IsValueCreated) _messageDatabase.Value.Dispose();
+    }
+
+    private sealed record ProtocolEntry(NativeSignerSession Signer, IQQProtocol Protocol);
+
+    private sealed record AccountResources(IQQProtocol Protocol, MessageIdStore Ids, OneBotEventProjector Projector,
+        QQBotOneBotApiHandler Api, QQBotOneBotQuickOperationHandler QuickOperations);
+
+    private sealed class AccountEventPublisher(OneBotEventProjector projector) : IAccountEventPublisher
+    {
+        // The small wrapper keeps CLI composition independent from the Host's concrete projector type.
+        public bool TryPublish(BotEvent botEvent) => projector.TryPublish(botEvent);
+    }
+}

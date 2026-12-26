@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:QQBot.Desktop.ViewModels"
+             x:Class="QQBot.Desktop.Views.AccountsView" x:DataType="vm:AccountsViewModel"
+             DataContextChanged="OnDataContextChanged">
+  <StackPanel Spacing="14">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h1" Text="{DynamicResource AccountTitle}" />
+      <TextBlock Classes="muted" Text="{DynamicResource AccountSubtitle}" />
+    </StackPanel>
+    <Border Classes="card" IsVisible="{Binding !IsConnected}"><TextBlock Text="{DynamicResource EmptyState}" Classes="muted" /></Border>
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="section" Text="{DynamicResource Accounts}" />
+        <DataGrid x:CompileBindings="False" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedAccount, Mode=TwoWay}" Height="230"
+                  EnableRowVirtualization="True" EnableColumnVirtualization="True">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="{DynamicResource AccountId}" Binding="{Binding Id}" Width="150" />
+            <DataGridTextColumn Header="{DynamicResource DisplayName}" Binding="{Binding DisplayName}" Width="*" />
+            <DataGridTextColumn Header="{DynamicResource Uin}" Binding="{Binding Uin}" Width="120" />
+            <DataGridTextColumn Header="{DynamicResource Status}" Binding="{Binding Status}" Width="130" />
+            <DataGridCheckBoxColumn Header="{DynamicResource Enabled}" Binding="{Binding Enabled}" Width="80" />
+            <DataGridTextColumn Header="{DynamicResource Error}" Binding="{Binding Error}" Width="180" />
+          </DataGrid.Columns>
+        </DataGrid>
+        <WrapPanel>
+          <Button Content="{DynamicResource Start}" Command="{Binding LifecycleCommand}" CommandParameter="start" />
+          <Button Content="{DynamicResource Login}" Command="{Binding LifecycleCommand}" CommandParameter="login" />
+          <Button Content="{DynamicResource Stop}" Command="{Binding LifecycleCommand}" CommandParameter="stop" />
+          <Button Content="{DynamicResource Reconnect}" Command="{Binding LifecycleCommand}" CommandParameter="reconnect" />
+          <Button Content="{DynamicResource RestoreSession}" Command="{Binding LifecycleCommand}" CommandParameter="restore" />
+          <Button Content="{DynamicResource Logout}" Command="{Binding LifecycleCommand}" CommandParameter="logout" />
+          <Button Content="{DynamicResource Remove}" Command="{Binding RemoveCommand}" />
+          <Button Content="{DynamicResource Refresh}" Command="{Binding RefreshCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto">
+      <Border Classes="card" Grid.Column="0" Margin="0,0,8,8">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{DynamicResource Add}" />
+          <TextBox Text="{Binding NewId, Mode=TwoWay}" Watermark="{DynamicResource AccountId}" />
+          <TextBox Text="{Binding NewDisplayName, Mode=TwoWay}" Watermark="{DynamicResource DisplayName}" />
+          <TextBox Text="{Binding NewUin, Mode=TwoWay}" Watermark="{DynamicResource Uin}" />
+          <PasswordBox x:Name="CredentialBox" PasswordChanged="Credential_PasswordChanged" Watermark="{DynamicResource WriteOnlySecret}" />
+          <CheckBox Content="{DynamicResource Enabled}" IsChecked="{Binding NewEnabled, Mode=TwoWay}" />
+          <Button Content="{DynamicResource Add}" Command="{Binding AddCommand}" HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" Grid.Column="1" Margin="8,0,0,8">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{DynamicResource QrChallenge}" />
+          <TextBlock Text="{Binding QrStatus}" Classes="muted" />
+          <Image Source="{Binding QrImage}" Width="220" Height="220" Stretch="Uniform" IsVisible="{Binding HasQrImage}" />
+          <TextBlock Text="{DynamicResource QrUnavailable}" Classes="muted" IsVisible="{Binding !HasQrImage}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding QrMessage}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding QrExpiresAt}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card" Grid.ColumnSpan="2">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding StatusMessage}" Foreground="#58c472" />
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>

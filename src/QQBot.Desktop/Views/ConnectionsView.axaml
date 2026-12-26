@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:QQBot.Desktop.ViewModels"
+             x:Class="QQBot.Desktop.Views.ConnectionsView" x:DataType="vm:ConnectionsViewModel"
+             DataContextChanged="OnDataContextChanged">
+  <StackPanel Spacing="14">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h1" Text="{DynamicResource ConnectionTitle}" />
+      <TextBlock Classes="muted" Text="{DynamicResource ConnectionSubtitle}" />
+    </StackPanel>
+    <Border Classes="card" IsVisible="{Binding !IsConnected}"><TextBlock Text="{DynamicResource EmptyState}" Classes="muted" /></Border>
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="section" Text="{DynamicResource Connections}" />
+        <DataGrid x:CompileBindings="False" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedConnection, Mode=TwoWay}" Height="230"
+                  EnableRowVirtualization="True" EnableColumnVirtualization="True">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="{DynamicResource Transport}" Binding="{Binding Kind}" Width="150" />
+            <DataGridTextColumn Header="{DynamicResource Target}" Binding="{Binding Target}" Width="*" />
+            <DataGridTextColumn Header="{DynamicResource Account}" Binding="{Binding AccountId}" Width="120" />
+            <DataGridCheckBoxColumn Header="{DynamicResource Enabled}" Binding="{Binding Enabled}" Width="80" />
+            <DataGridTextColumn Header="{DynamicResource Status}" Binding="{Binding Status}" Width="100" />
+            <DataGridTextColumn Header="{DynamicResource Error}" Binding="{Binding Error}" Width="180" />
+          </DataGrid.Columns>
+        </DataGrid>
+        <WrapPanel>
+          <Button Content="{DynamicResource Start}" Command="{Binding LifecycleCommand}" CommandParameter="start" />
+          <Button Content="{DynamicResource Stop}" Command="{Binding LifecycleCommand}" CommandParameter="stop" />
+          <Button Content="{DynamicResource Edit}" Command="{Binding EditCommand}" CommandParameter="{Binding SelectedConnection}" />
+          <Button Content="{DynamicResource Refresh}" Command="{Binding RefreshCommand}" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <Border Classes="card">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="section" Text="{DynamicResource ConnectionTitle}" />
+        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+          <StackPanel Grid.Column="0" Margin="0,0,8,8" Spacing="5">
+            <TextBlock Text="{DynamicResource Transport}" Classes="muted" />
+            <ComboBox ItemsSource="{x:Static vm:ConnectionsViewModel.TransportKinds}" SelectedItem="{Binding Editor.Kind, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Margin="8,0,0,8" Spacing="5">
+            <TextBlock Text="{DynamicResource Target}" Classes="muted" />
+            <TextBox Text="{Binding Editor.Target, Mode=TwoWay}" Watermark="ws://127.0.0.1:3001 / http://127.0.0.1:5700" />
+          </StackPanel>
+          <StackPanel Grid.Column="0" Grid.Row="1" Margin="0,0,8,8" Spacing="5">
+            <TextBlock Text="{DynamicResource BoundAccount}" Classes="muted" />
+            <ComboBox ItemsSource="{Binding AccountIds}" SelectedItem="{Binding Editor.AccountId, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Grid.Row="1" Margin="8,0,0,8" Spacing="5">
+            <TextBlock Text="{DynamicResource AccessToken}" Classes="muted" />
+            <PasswordBox x:Name="AccessTokenBox" PasswordChanged="AccessToken_PasswordChanged" Watermark="{DynamicResource WriteOnlySecret}" />
+          </StackPanel>
+          <CheckBox Grid.Column="0" Grid.Row="2" Content="{DynamicResource Enabled}" IsChecked="{Binding Editor.Enabled, Mode=TwoWay}" />
+          <TextBlock Grid.Column="1" Grid.Row="2" Text="{DynamicResource WriteOnlySecret}" Classes="muted" />
+          <WrapPanel Grid.ColumnSpan="2" Grid.Row="3" Margin="0,8,0,0">
+            <Button Content="{DynamicResource New}" Command="{Binding NewCommand}" />
+            <Button Content="{DynamicResource Save}" Command="{Binding SaveCommand}" />
+          </WrapPanel>
+        </Grid>
+        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding StatusMessage}" Foreground="#58c472" />
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

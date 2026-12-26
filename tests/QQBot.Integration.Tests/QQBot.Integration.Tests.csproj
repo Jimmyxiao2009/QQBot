@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>QQBot.Integration.Tests.OneBot</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <ProjectReference Include="../../src/QQBot.Host/QQBot.Host.csproj" />
+    <ProjectReference Include="../../src/QQBot.Core/QQBot.Core.csproj" />
+    <ProjectReference Include="../../src/QQBot.OneBot/QQBot.OneBot.csproj" />
+    <ProjectReference Include="../../src/QQBot.Transport/QQBot.Transport.csproj" />
+  </ItemGroup>
+</Project>
