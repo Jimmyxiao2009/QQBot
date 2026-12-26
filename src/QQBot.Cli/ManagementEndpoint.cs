@@ -31,7 +31,7 @@ public static class ManagementEndpoint
                 string.IsNullOrEmpty(uri.Host) || uri.Port is < 1 or > 65535 || !string.IsNullOrEmpty(uri.UserInfo) ||
                 uri.AbsolutePath != "/" || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
                 throw new ConfigurationCliException("management.listen must be tcp:127.0.0.1:PORT or tcp:[::1]:PORT.");
-            if (!IPAddress.TryParse(uri.Host, out var address) || !IPAddress.IsLoopback(address))
+            if (!IPAddress.TryParse(uri.Host.Trim('[', ']'), out var address) || !IPAddress.IsLoopback(address))
                 throw new ConfigurationCliException("Non-loopback management listeners are not supported.");
             return new ManagementAddress(listen, null, address, uri.Port);
         }
@@ -44,9 +44,14 @@ public static class ManagementEndpoint
         {
             if (!OperatingSystem.IsWindows() && File.Exists(address.UnixPath))
             {
-                var mode = File.GetUnixFileMode(address.UnixPath);
-                if ((mode & ~(UnixFileMode.UserRead | UnixFileMode.UserWrite)) != 0)
-                    throw new AuthenticationException("Management socket permissions are not owner-only. Remove the unsafe socket manually.");
+                try
+                {
+                    var mode = File.GetUnixFileMode(address.UnixPath);
+                    if ((mode & ~(UnixFileMode.UserRead | UnixFileMode.UserWrite)) != 0)
+                        throw new AuthenticationException("Management socket permissions are not owner-only. Remove the unsafe socket manually.");
+                }
+                catch (IOException ex) { throw new AuthenticationException($"Cannot inspect management socket permissions: {ex.Message}"); }
+                catch (UnauthorizedAccessException ex) { throw new AuthenticationException($"Cannot access management socket permissions: {ex.Message}"); }
             }
             var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             try

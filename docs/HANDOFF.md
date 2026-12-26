@@ -13,6 +13,7 @@ Updated: 2026-12-26. Status: active alpha development. This file is the continui
 ## Repository state
 
 - Independent Git repository at `/root/workspace/QQBot`, branch `main`.
+- Source checkpoint `f5768b3` was committed locally with repository-only identity `QQBot Development Agent <qqbot-agent@localhost>`; no `origin` exists and nothing was pushed.
 - `upstream/master` retains the reviewed QQWP commit `efb4b78fb1b1b3ff2b0f50d4a82a56d3e46b33fa`.
 - `.upstream/` contains read-only review clones and is ignored by Git.
 - Native C sources are vendored without algorithm translation; licenses preserved.
@@ -26,6 +27,10 @@ Updated: 2026-12-26. Status: active alpha development. This file is the continui
 | Native audit/build | `native-audit`, `native-impl` / `native` | `src/QQBot.Native`, native tests |
 | Core/state/storage | `core-impl`, `messageid-impl` / `protocol`, `messageid` | Core; Storage subdirectory coordinated |
 | Protocol port | `protocol-port` / `protocol` | Wire, Messaging, Sync |
+| Protocol services | `protocol-network`, `protocol-service` / `protocol` | Login, SSO, media, lifecycle and real IQQProtocol facade |
+| CLI/SDK | `cli-impl`, `sdk-impl` / `host`, `testing` | Real Host composition and independent clients |
+| Connections | `connection-host` / `transport`, `host` | Unified HTTP/WS/reverse/POST targets |
+| Host regression tests | `host-tests` / `testing` | Security, IPC, supervisor and configuration tests |
 | OneBot | `onebot-impl` / `onebot` | OneBot project and tests |
 | Transport | `transport-impl` / `transport` | Transport project and tests |
 | Host | `host-impl` / `host` | Host project |
@@ -36,6 +41,8 @@ Updated: 2026-12-26. Status: active alpha development. This file is the continui
 
 - `docs/ARCHITECTURE-CONTRACT.md`: identity, delivery, failures, concurrency.
 - `docs/MANAGEMENT-CONTRACT.md`: authenticated framed JSON-lines IPC.
+- Runtime composition: CLI registers `QqProtocol` and `UnifiedOneBotConnection`; each account has its own signer/device store. Supervisor is the only `protocol.Events` consumer and synchronously publishes to the account projector.
+- OneBot message IDs are positive SQLite Int64 as a documented backward-compatible extension; unsupported APIs and unknown send outcomes fail explicitly (`1400` / project code `1502`).
 - Actual source interfaces supersede initial design suggestions. Update contracts when integration changes them.
 
 ## Resume checklist
@@ -45,6 +52,7 @@ Updated: 2026-12-26. Status: active alpha development. This file is the continui
 3. Check agent results and outstanding integration points. Re-run static inspection only; no local compilation.
 4. Reconcile project references and public interfaces, then run GitHub Actions when a remote is available. This task has not created or pushed a remote.
 5. Record exact CI run URLs/results, platform/RID status and real-QQ blockers.
+6. Review `docs/INDEPENDENT-REVIEW.md` together with `docs/REVIEW-RESOLUTION.md`; the latter records intentional limitations such as the Int64 message-ID extension and unsigned artifacts.
 
 ## Known risks carried from upstream
 

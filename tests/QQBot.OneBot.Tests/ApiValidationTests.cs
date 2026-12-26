@@ -117,7 +117,6 @@ public sealed class ApiValidationTests
         AssertInvalid(action, parameters);
 
     [Theory]
-    [InlineData("\"1\"")]
     [InlineData("true")]
     [InlineData("false")]
     [InlineData("null")]
@@ -138,7 +137,6 @@ public sealed class ApiValidationTests
     }
 
     [Theory]
-    [InlineData("\"1\"")]
     [InlineData("true")]
     [InlineData("null")]
     [InlineData("1.5")]
@@ -161,12 +159,103 @@ public sealed class ApiValidationTests
     [Theory]
     [InlineData("0")]
     [InlineData("1")]
-    [InlineData("\"true\"")]
     [InlineData("null")]
     [InlineData("[]")]
     [InlineData("{}")]
     public void BooleanParametersRejectCoercions(string value) =>
         AssertInvalid("set_group_kick", "{\"group_id\":1,\"user_id\":2,\"reject_add_request\":" + value + "}");
+
+    [Theory]
+    [InlineData("\"123\"")]
+    [InlineData("\"9223372036854775807\"")]
+    public void HttpJsonIntegerStringsAreCoercedToInt64(string value)
+    {
+        var call = Validate("send_private_msg", "{\"user_id\":" + value + ",\"message\":\"hi\"}");
+        Assert.Equal(JsonValueKind.Number, call.NormalizedParams.GetProperty("user_id").ValueKind);
+        Assert.Equal(long.Parse(value.Trim('"'), System.Globalization.CultureInfo.InvariantCulture),
+            call.SendMessage!.UserId);
+    }
+
+    [Theory]
+    [InlineData("\"true\"", true)]
+    [InlineData("\"false\"", false)]
+    [InlineData("\"1\"", true)]
+    [InlineData("\"0\"", false)]
+    public void HttpJsonBooleanStringsAreCoerced(string value, bool expected)
+    {
+        var call = Validate("set_group_kick",
+            "{\"group_id\":1,\"user_id\":2,\"reject_add_request\":" + value + "}");
+        Assert.Equal(expected, call.NormalizedParams.GetProperty("reject_add_request").GetBoolean());
+    }
+
+    [Fact]
+    public void HttpJsonAutoEscapeStringControlsMessageParsing()
+    {
+        var literal = Validate("send_private_msg",
+            "{\"user_id\":\"123\",\"message\":\"[CQ:face,id=1]\",\"auto_escape\":\"true\"}").SendMessage!;
+        Assert.Equal(123, literal.UserId);
+        Assert.True(literal.AutoEscape);
+        Assert.Equal("[CQ:face,id=1]", Assert.Single(literal.Segments).GetString("text"));
+
+        var parsed = Validate("send_private_msg",
+            "{\"user_id\":\"123\",\"message\":\"[CQ:face,id=1]\",\"auto_escape\":\"false\"}").SendMessage!;
+        Assert.False(parsed.AutoEscape);
+        Assert.Equal("face", Assert.Single(parsed.Segments).Type);
+    }
+
+    [Theory]
+    [InlineData("\"01\"")]
+    [InlineData("\"-0\"")]
+    [InlineData("\"+1\"")]
+    [InlineData("\" 1\"")]
+    [InlineData("\"1 \"")]
+    [InlineData("\"1.0\"")]
+    [InlineData("\"1e3\"")]
+    [InlineData("\"\"")]
+    [InlineData("\"9223372036854775808\"")]
+    public void HttpJsonIntegerStringsRejectNonCanonicalOrOverflowValues(string value) =>
+        AssertInvalid("send_private_msg", "{\"user_id\":" + value + ",\"message\":\"hi\"}");
+
+    [Theory]
+    [InlineData("\"2147483648\"")]
+    [InlineData("\"01\"")]
+    public void HttpJsonInt32StringsRejectOverflowAndNonCanonicalValues(string value) =>
+        AssertInvalid("set_restart", "{\"delay\":" + value + "}");
+
+    [Fact]
+    public void HttpJsonInt32StringsAreNormalizedForEveryInt32Rule()
+    {
+        Assert.Equal(2000, Validate("set_restart", "{\"delay\":\"2000\"}")
+            .NormalizedParams.GetProperty("delay").GetInt32());
+        Assert.Equal(1800, Validate("set_group_ban", "{\"group_id\":1,\"user_id\":2,\"duration\":\"1800\"}")
+            .NormalizedParams.GetProperty("duration").GetInt32());
+        Assert.Equal(10, Validate("send_like", "{\"user_id\":1,\"times\":\"10\"}")
+            .NormalizedParams.GetProperty("times").GetInt32());
+        Assert.Equal(-1, Validate("set_group_special_title", "{\"group_id\":1,\"user_id\":2,\"duration\":\"-1\"}")
+            .NormalizedParams.GetProperty("duration").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("\"TRUE\"")]
+    [InlineData("\"yes\"")]
+    [InlineData("\" true\"")]
+    [InlineData("\"2\"")]
+    [InlineData("\"\"")]
+    public void HttpJsonBooleanStringsRejectNonCanonicalValues(string value) =>
+        AssertInvalid("set_group_kick", "{\"group_id\":1,\"user_id\":2,\"reject_add_request\":" + value + "}");
+
+    [Fact]
+    public void StringAndMessageKindsAreNotGeneralized()
+    {
+        var name = Validate("set_group_name", "{\"group_id\":1,\"group_name\":\"123\"}");
+        Assert.Equal(JsonValueKind.String, name.NormalizedParams.GetProperty("group_name").ValueKind);
+        Assert.Equal("123", name.NormalizedParams.GetProperty("group_name").GetString());
+
+        var message = Validate("send_private_msg", "{\"user_id\":1,\"message\":\"[]\"}").SendMessage!;
+        Assert.Equal(JsonValueKind.String, message.Message.ValueKind);
+        Assert.Equal("[]", Assert.Single(message.Segments).GetString("text"));
+        AssertInvalid("set_group_anonymous_ban", "{\"group_id\":1,\"anonymous\":\"{}\"}");
+    }
 
     [Theory]
     [InlineData("1")]
@@ -193,7 +282,6 @@ public sealed class ApiValidationTests
     [InlineData("2592001")]
     [InlineData("2147483648")]
     [InlineData("1.5")]
-    [InlineData("\"1\"")]
     public void GroupBanDurationEnforcesRange(string value) =>
         AssertInvalid("set_group_ban", "{\"group_id\":1,\"user_id\":2,\"duration\":" + value + "}");
 
@@ -214,6 +302,7 @@ public sealed class ApiValidationTests
 
     [Theory]
     [InlineData("0")]
+    [InlineData("\"0\"")]
     [InlineData("-2")]
     public void SpecialTitleDurationMustBeMinusOneOrPositive(string value) =>
         AssertInvalid("set_group_special_title",
@@ -246,7 +335,6 @@ public sealed class ApiValidationTests
     [InlineData("-1")]
     [InlineData("2147483648")]
     [InlineData("1.5")]
-    [InlineData("\"0\"")]
     public void RestartDelayEnforcesNonNegativeInt32(string value) =>
         AssertInvalid("set_restart", "{\"delay\":" + value + "}");
 

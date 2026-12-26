@@ -40,6 +40,8 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
     private AccountProfile? _profile;
     private Exception? _terminalFailure;
     private bool _disposed;
+    private int _disposeStarted;
+    private int _loginGeneration;
     private bool _stopRequested;
 
     public QqProtocol(
@@ -85,21 +87,47 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
             if (_stopRequested) throw new InvalidOperationException("The protocol account has been stopped.");
             if (State is AccountState.Online or AccountState.LoggingIn)
                 throw new InvalidOperationException("The account is already logging in or online.");
+            int generation = await PrepareAttemptAsync().ConfigureAwait(false);
             await DisposeTransportAsync().ConfigureAwait(false);
             var flow = await CreateLoginFlowAsync(cancellationToken).ConfigureAwait(false);
             if (_qrSession is not null) await _qrSession.DisposeAsync().ConfigureAwait(false);
             _qrSession = new QrLoginSession(_accountId, flow, _timeProvider);
-            _challengePump = PumpChallengesAsync(_qrSession, _lifetime.Token);
+            _challengePump = PumpChallengesAsync(_qrSession, generation, _lifetime.Token);
             Transition(AccountState.Connecting);
             Transition(AccountState.AwaitingScan);
             return await _qrSession.BeginLoginAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
-            Fail(exception);
+            if (!_stopRequested) Fail(exception);
+            await DisposeTransportAsync().ConfigureAwait(false);
             throw;
         }
         finally { _lifecycleGate.Release(); }
+    }
+
+    private async Task<int> PrepareAttemptAsync()
+    {
+        int generation = Interlocked.Increment(ref _loginGeneration);
+        QrLoginSession? previous;
+        lock (_sync) previous = _qrSession;
+        if (previous is not null)
+        {
+            _qrSession = null;
+            await previous.DisposeAsync().ConfigureAwait(false);
+        }
+        if (_challengePump is not null)
+        {
+            await _challengePump.ConfigureAwait(false);
+            _challengePump = null;
+        }
+        lock (_sync)
+        {
+            _terminalFailure = null;
+            _profile = null;
+        }
+        while (_challenges.Reader.TryRead(out _)) { }
+        return generation;
     }
 
     public IAsyncEnumerable<LoginChallenge> ObserveLoginChallengesAsync(
@@ -115,6 +143,10 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
     private void Transition(AccountState next)
     {
         if (State == AccountState.Stopped) return;
+        if (State == AccountState.SessionExpired && next == AccountState.Connecting)
+        {
+            StateMachine.TryTransition(AccountState.Offline);
+        }
         if (!StateMachine.TryTransition(next))
             throw new InvalidOperationException($"Illegal account state transition from {State} to {next}.");
     }
@@ -132,12 +164,13 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
         }
     }
 
-    private async Task PumpChallengesAsync(QrLoginSession session, CancellationToken cancellationToken)
+    private async Task PumpChallengesAsync(QrLoginSession session, int generation, CancellationToken cancellationToken)
     {
         try
         {
             await foreach (LoginChallenge challenge in session.ObserveLoginChallengesAsync(cancellationToken).ConfigureAwait(false))
             {
+                if (generation != Volatile.Read(ref _loginGeneration)) return;
                 LoginStage stage = challenge.Stage;
                 if (stage is LoginStage.WaitingScan or LoginStage.WaitingConfirm or LoginStage.LoggingIn)
                 {
@@ -147,8 +180,7 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
                         LoginStage.WaitingConfirm => AccountState.AwaitingConfirmation,
                         _ => AccountState.LoggingIn
                     };
-                    if (State != next && State != AccountState.Connecting) StateMachine.TryTransition(next);
-                    else if (State == AccountState.Connecting) StateMachine.TryTransition(next);
+                    StateMachine.TryTransition(next);
                 }
                 else if (stage == LoginStage.Online)
                 {
@@ -176,7 +208,10 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
-        catch (Exception exception) { Fail(exception); }
+        catch (Exception exception)
+        {
+            if (generation == Volatile.Read(ref _loginGeneration) && !_stopRequested) Fail(exception);
+        }
     }
 
     private async Task CompleteLoginAsync(CancellationToken cancellationToken)
@@ -220,13 +255,17 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
             await transport.DisposeAsync().ConfigureAwait(false);
         }
         ProtocolMessageService? messages;
+        WtLoginClient? login;
         lock (_sync)
         {
             _transport = null;
             messages = _messages;
             _messages = null;
+            login = _login;
+            _login = null;
         }
         messages?.Dispose();
+        login?.Dispose();
     }
 
     private void OnPushReceived(SsoReply reply)
@@ -255,6 +294,7 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
                 : new SessionExpiredException(_accountId, expired.Reason);
             lock (_sync) _terminalFailure ??= failure;
             StateMachine.TryTransition(AccountState.SessionExpired);
+            _ = DeleteExpiredTicketsAsync();
             _events.TryWrite(new NoticeBotEvent(_accountId, "session:expired:" + StateMachine.Version,
                 kicked ? BotNoticeKind.KickOffline : BotNoticeKind.General, _timeProvider.GetUtcNow())
             {
@@ -264,6 +304,15 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
         }
 
         bool kicked = exception is QqKickedOfflineException;
+        if (kicked)
+        {
+            lock (_sync) _terminalFailure ??= new QqKickedOfflineException(_accountId, exception.Message);
+            StateMachine.TryTransition(AccountState.SessionExpired);
+            _events.TryWrite(new NoticeBotEvent(_accountId, "kick:offline:" + StateMachine.Version,
+                BotNoticeKind.KickOffline, _timeProvider.GetUtcNow()) { NoticeId = "kick-offline" });
+            _ = DeleteExpiredTicketsAsync();
+            return;
+        }
         StateMachine.TryTransition(AccountState.Reconnecting);
         var terminal = kicked
             ? new QqKickedOfflineException(_accountId, exception.Message)
@@ -274,7 +323,13 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
         {
             NoticeId = kicked ? "kick-offline" : "transport-disconnected"
         });
-        StateMachine.TryTransition(kicked ? AccountState.SessionExpired : AccountState.Faulted);
+        StateMachine.TryTransition(AccountState.Faulted);
+    }
+
+    private async Task DeleteExpiredTicketsAsync()
+    {
+        try { await new SecureTicketStore(_credentials, _accountId).DeleteAsync(CancellationToken.None).ConfigureAwait(false); }
+        catch { /* State/event already exposes the terminal condition; storage retry must not mask it. */ }
     }
 
     private async Task StopCoreAsync(CancellationToken cancellationToken)
@@ -286,23 +341,32 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
             _stopRequested = true;
             _lifetime.Cancel();
             if (State is not (AccountState.Stopping or AccountState.Stopped)) StateMachine.TryTransition(AccountState.Stopping);
-            if (_qrSession is not null)
+            try
             {
-                await _qrSession.DisposeAsync().ConfigureAwait(false);
-                _qrSession = null;
+                if (_qrSession is not null)
+                {
+                    await _qrSession.DisposeAsync().ConfigureAwait(false);
+                    _qrSession = null;
+                }
+                if (_challengePump is not null) await _challengePump.ConfigureAwait(false);
             }
-            if (_challengePump is not null) await _challengePump.ConfigureAwait(false);
-            await DisposeTransportAsync().ConfigureAwait(false);
-            StateMachine.TryTransition(AccountState.Stopped);
-            _challenges.Writer.TryComplete();
-            _events.TryComplete();
+            finally
+            {
+                try { await DisposeTransportAsync().ConfigureAwait(false); }
+                finally
+                {
+                    StateMachine.TryTransition(AccountState.Stopped);
+                    _challenges.Writer.TryComplete();
+                    _events.TryComplete();
+                }
+            }
         }
         finally { _lifecycleGate.Release(); }
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed) return;
+        if (Interlocked.CompareExchange(ref _disposeStarted, 1, 0) != 0) return;
         try { await StopCoreAsync(CancellationToken.None).ConfigureAwait(false); }
         finally
         {

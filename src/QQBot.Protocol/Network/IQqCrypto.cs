@@ -7,7 +7,7 @@ namespace QQBot.Protocol.Network;
 public interface IQqCrypto
 {
     byte[] Guid { get; }
-    Task EnsureInitializedAsync(CancellationToken cancellationToken);
+    Task EnsureInitializedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     byte[] Md5(byte[] data);
     byte[] Md5Ascii(string text);
     byte[] TeaEncrypt(byte[] key, byte[] plain);

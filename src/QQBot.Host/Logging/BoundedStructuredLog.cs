@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Threading.Channels;
 using System.Text.Json;
 
 namespace QQBot.Host.Logging;
@@ -10,7 +11,9 @@ public sealed class BoundedStructuredLog : IDisposable
 {
     private readonly LoggingConfiguration _configuration;
     private readonly LogRedactor _redactor;
+    private readonly int _capacity;
     private readonly ConcurrentQueue<StructuredLogEntry> _recent = new();
+    private readonly ConcurrentBag<Task> _diskTasks = new();
     private readonly SemaphoreSlim _diskGate = new(1, 1);
     private readonly Channel<StructuredLogEntry> _live;
     private long _sequence;
@@ -18,6 +21,7 @@ public sealed class BoundedStructuredLog : IDisposable
     public BoundedStructuredLog(LoggingConfiguration configuration, LogRedactor? redactor = null, int capacity = 2000, int liveCapacity = 512)
     {
         _configuration = configuration;
+        _capacity = capacity;
         _redactor = redactor ?? new LogRedactor();
         Directory.CreateDirectory(configuration.Directory);
         var channel = System.Threading.Channels.Channel.CreateBounded<StructuredLogEntry>(new BoundedChannelOptions(liveCapacity)
@@ -36,9 +40,11 @@ public sealed class BoundedStructuredLog : IDisposable
         var entry = new StructuredLogEntry(DateTimeOffset.UtcNow, _redactor.Redact(level), _redactor.Redact(category),
             _redactor.Redact(message), redactedProperties);
         _recent.Enqueue(entry);
-        while (_recent.Count > 2000) _recent.TryDequeue(out _);
+        while (_recent.Count > _capacity) _recent.TryDequeue(out _);
         _live.Writer.TryWrite(entry);
-        _ = WriteDiskAsync(entry);
+        var diskTask = WriteDiskAsync(entry);
+        _diskTasks.Add(diskTask);
+        _ = diskTask.ContinueWith(completed => _diskTasks.TryTake(out _), TaskScheduler.Default);
     }
 
     public IReadOnlyList<StructuredLogEntry> Query(string? category = null, string? level = null, DateTimeOffset? since = null, int limit = 200,
@@ -89,4 +95,11 @@ public sealed class BoundedStructuredLog : IDisposable
     }
 
     public void Dispose() => _diskGate.Dispose();
+
+    public async Task DrainAsync()
+    {
+        var pending = _diskTasks.ToArray();
+        await Task.WhenAll(pending);
+        foreach (var completed in pending) _diskTasks.TryTake(out _);
+    }
 }

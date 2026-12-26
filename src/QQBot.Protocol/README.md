@@ -48,3 +48,10 @@
 `SafeHttpDownloader`。下载器不实现证书校验回调、不发送 QQ Cookie、不跟随重定向。
 所有测试均为离线测试，不包含真实 QQ 登录或服务端验证；真机仍需验证握手字段、票据刷新、
 StatSvc.register、心跳/踢线、Highway 端点与重试语义。
+
+## 离线测试覆盖
+
+`tests/QQBot.Protocol.Tests/Network/` 覆盖 SSO 封包字段/加密模式/长度校验/zlib 上限、
+原子 sequence、扫码确认/过期/取消状态机、完整票据恢复、踢线原因解析、HTTP/SSRF/重定向/
+大小/取消、Highway 端点字节序与预取消，以及 PNG 尺寸读取。测试使用 fake crypto/HTTP/
+credential store，不加载原生库、不打开 QQ 连接；本次未在本机编译或运行。

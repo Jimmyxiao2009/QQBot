@@ -69,7 +69,7 @@ public sealed class CliComposition : IDisposable
                 var resources = composition.GetAccountResources(runtime, account);
                 var hub = composition._hubs.GetOrAdd(account, _ => new OneBotAccountEventHub(resources.Projector));
                 return UnifiedOneBotConnection.FromConfiguration(configuration, resources.Api, resources.Projector,
-                    resources.QuickOperations, selfId: null, stateSink: NullTransportStateSink.Instance, accountEvents: hub);
+                    resources.QuickOperations, selfId: null, stateSink: new CliTransportStateSink(runtime.Log), accountEvents: hub);
             });
         }
         builder.UseApiInvoker(async (accountId, action, parameters, cancellationToken) =>
@@ -92,9 +92,12 @@ public sealed class CliComposition : IDisposable
         {
             var protocol = GetProtocol(runtime, id);
             var ids = new MessageIdStore(_messageDatabase.Value);
-            var projector = new OneBotEventProjector(protocol, id, ids, _resources);
+            var projector = new OneBotEventProjector(protocol, id, ids, _resources, onError: exception =>
+                runtime.Log.Write("error", "onebot.event", "OneBot event projection failed; the event was isolated.",
+                    new() { ["account"] = id.Value, ["error"] = exception.Message }));
+            var queue = new BoundedOneBotBackgroundQueue(runtime.Log);
             return new AccountResources(protocol, ids, projector,
-                new QQBotOneBotApiHandler(protocol, id, ids, _resources),
+                new QQBotOneBotApiHandler(protocol, id, ids, _resources, queue),
                 new QQBotOneBotQuickOperationHandler(protocol, id, ids, _resources));
         })).Value;
     }
@@ -120,20 +123,47 @@ public sealed class CliComposition : IDisposable
         _http.Dispose();
         foreach (var hub in _hubs.Values) hub.DisposeAsync().AsTask().GetAwaiter().GetResult();
         foreach (var account in _accounts.Values)
-            if (account.IsValueCreated) account.Value.Projector.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            if (account.IsValueCreated)
+            {
+                account.Value.BackgroundQueue.Dispose();
+                account.Value.Projector.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
         foreach (var entry in _protocols.Values)
             if (entry.IsValueCreated) entry.Value.Signer.Dispose();
+        _resources.DisposeAsync().AsTask().GetAwaiter().GetResult();
         if (_messageDatabase.IsValueCreated) _messageDatabase.Value.Dispose();
+    }
+
+    /// <summary>Drains accepted _async work before the Host stops account protocols.</summary>
+    public async Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var account in _accounts.Values)
+            if (account.IsValueCreated)
+                await account.Value.BackgroundQueue.StopAsync(cancellationToken);
+        foreach (var account in _accounts.Values)
+            if (account.IsValueCreated)
+                await account.Value.Projector.DisposeAsync();
     }
 
     private sealed record ProtocolEntry(NativeSignerSession Signer, IQQProtocol Protocol);
 
     private sealed record AccountResources(IQQProtocol Protocol, MessageIdStore Ids, OneBotEventProjector Projector,
-        QQBotOneBotApiHandler Api, QQBotOneBotQuickOperationHandler QuickOperations);
+        QQBotOneBotApiHandler Api, QQBotOneBotQuickOperationHandler QuickOperations,
+        BoundedOneBotBackgroundQueue BackgroundQueue);
 
     private sealed class AccountEventPublisher(OneBotEventProjector projector) : IAccountEventPublisher
     {
         // The small wrapper keeps CLI composition independent from the Host's concrete projector type.
         public bool TryPublish(BotEvent botEvent) => projector.TryPublish(botEvent);
+    }
+
+    private sealed class CliTransportStateSink(QQBot.Host.Logging.BoundedStructuredLog log) : ITransportStateSink
+    {
+        public void Publish(TransportStateChanged state)
+        {
+            var level = state.Connected ? "info" : "warn";
+            log.Write(level, "connection", state.Error is null ? "Transport state changed." : "Transport reported an error or dropped events.",
+                new() { ["endpoint"] = state.EndpointId, ["kind"] = state.Kind, ["connected"] = state.Connected, ["error"] = state.Error });
+        }
     }
 }

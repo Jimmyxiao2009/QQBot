@@ -1,4 +1,5 @@
 using QQBot.Core.Identity;
+using QQBot.Core.Models;
 
 namespace QQBot.Core.Protocol;
 
@@ -24,4 +25,22 @@ public sealed class LoginFailedException : InvalidOperationException
 
     public AccountId AccountId { get; }
     public string Reason { get; }
+}
+
+/// <summary>
+/// PbSendMsg was acknowledged, but no matching identity echo arrived before the bounded wait.
+/// The message may have been sent. Callers must reconcile and must never automatically resend it
+/// or expose <see cref="ProvisionalReceipt"/> as a confirmed OneBot message_id.
+/// </summary>
+public sealed class ProtocolMessageSendOutcomeUnknownException : InvalidOperationException
+{
+    public ProtocolMessageSendOutcomeUnknownException(MessageReceipt provisionalReceipt, Exception? inner = null)
+        : base("QQ accepted PbSendMsg, but no matching realtime echo arrived. The send outcome is unknown; do not automatically resend and do not treat the provisional receipt as a confirmed message_id.", inner)
+    {
+        ProvisionalReceipt = provisionalReceipt ?? throw new ArgumentNullException(nameof(provisionalReceipt));
+    }
+
+    public MessageReceipt ProvisionalReceipt { get; }
+    public AccountId AccountId => ProvisionalReceipt.AccountId;
+    public ChatId ChatId => ProvisionalReceipt.ChatId;
 }

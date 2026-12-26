@@ -44,6 +44,15 @@ public sealed class OneBotWebSocketServer : IAsyncDisposable
         });
         var app = builder.Build();
         app.UseWebSockets();
+        app.Use(async (context, next) =>
+        {
+            if (!RequestOriginGuard.IsAllowed(context, _configuration.Endpoint))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+            await next(context);
+        });
         app.MapGet("/{**path}", AcceptAsync);
         await app.StartAsync(cancellationToken).ConfigureAwait(false);
         _app = app;

@@ -197,7 +197,8 @@ public static class ProtocolDirectory
                 {
                     OwnerUin = owner.ToString(CultureInfo.InvariantCulture),
                     MemberCount = checked((int)Integer(item.BytesValue, 19)),
-                    MaxMemberCount = checked((int)Integer(item.BytesValue, 29))
+                    MaxMemberCount = checked((int)Integer(item.BytesValue, 29)),
+                    MyRole = owner == transport.Uin ? GroupRole.Owner : GroupRole.Member
                 };
                 items.Add(new ProtocolGroupListEntry(info, groupUin, Text(item.BytesValue, 5)));
             }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using QQBot.OneBot.Messages;
 
 namespace QQBot.OneBot.Api;
@@ -116,6 +117,8 @@ public static class OneBotResourcePolicy
 
 public static class OneBotApiValidator
 {
+    private static readonly Regex CanonicalInteger = new("^-?(?:0|[1-9][0-9]*)$", RegexOptions.CultureInvariant);
+
     public static ValidatedApiCall Validate(ApiDefinition definition, JsonElement parameters)
     {
         if (parameters.ValueKind != JsonValueKind.Object)
@@ -152,6 +155,7 @@ public static class OneBotApiValidator
                 value = JsonElement.Parse(rule.DefaultJson!);
             }
             else value = canonical;
+            value = CoerceRuleValue(rule, value);
             ValidateRule(rule, value, definition.Action);
             var cloned = value.Clone();
             if (rule.IsResource)
@@ -176,8 +180,8 @@ public static class OneBotApiValidator
                     sendMessage = new OneBotSendMessageParameters
                     {
                         MessageType = messageType,
-                        UserId = TryInt64(parameters, "user_id"),
-                        GroupId = TryInt64(parameters, "group_id"),
+                        UserId = normalized["user_id"]?.GetValue<long>(),
+                        GroupId = normalized["group_id"]?.GetValue<long>(),
                         Message = cloned,
                         AutoEscape = autoEscape,
                         Segments = segments
@@ -196,12 +200,49 @@ public static class OneBotApiValidator
                 normalized.Remove("flag");
             }
         }
-        if (definition.Action == "set_group_special_title" && parameters.TryGetProperty("duration", out var titleDuration) && titleDuration.GetInt32() == 0)
+        if (definition.Action == "set_group_special_title" && normalized["duration"]?.GetValue<int>() == 0)
             throw new ApiValidationException(OneBotRetCodes.InvalidRequest, "'duration' must be -1 or a positive number of seconds.");
         if (definition.Action is "get_cookies" or "get_credentials")
             OneBotResourcePolicy.ValidateDomain(GetString(parameters, "domain") ?? string.Empty);
         return new ValidatedApiCall(definition, JsonSerializer.SerializeToElement(normalized), resources, sendMessage);
     }
+
+    private static JsonElement CoerceRuleValue(ApiParameterRule rule, JsonElement value)
+    {
+        // HTTP JSON clients may encode scalar number/boolean parameters as strings.
+        // String, message, object and array semantics are never guessed or generalized.
+        if (value.ValueKind != JsonValueKind.String) return value;
+        var text = value.GetString()!;
+        return rule.Kind switch
+        {
+            ApiParameterKind.Int64 => ParseIntegerString(text, rule.Name, useInt32: false),
+            ApiParameterKind.Int32 => ParseIntegerString(text, rule.Name, useInt32: true),
+            ApiParameterKind.Boolean => ParseBooleanString(text, rule.Name),
+            _ => value
+        };
+    }
+
+    private static JsonElement ParseIntegerString(string text, string fieldName, bool useInt32)
+    {
+        if (text == "-0" || !CanonicalInteger.IsMatch(text))
+            throw new ApiValidationException(OneBotRetCodes.InvalidRequest, $"Parameter '{fieldName}' must be a canonical decimal integer.");
+        if (useInt32)
+        {
+            if (!int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number))
+                throw new ApiValidationException(OneBotRetCodes.InvalidRequest, $"Parameter '{fieldName}' is outside the Int32 range.");
+            return JsonSerializer.SerializeToElement(number);
+        }
+        if (!long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number64))
+            throw new ApiValidationException(OneBotRetCodes.InvalidRequest, $"Parameter '{fieldName}' is outside the Int64 range.");
+        return JsonSerializer.SerializeToElement(number64);
+    }
+
+    private static JsonElement ParseBooleanString(string text, string fieldName) => text switch
+    {
+        "true" or "1" => JsonSerializer.SerializeToElement(true),
+        "false" or "0" => JsonSerializer.SerializeToElement(false),
+        _ => throw new ApiValidationException(OneBotRetCodes.InvalidRequest, $"Parameter '{fieldName}' must be 'true', 'false', '1', or '0'.")
+    };
 
     private static void ValidateRule(ApiParameterRule rule, JsonElement value, string action)
     {
@@ -234,9 +275,13 @@ public static class OneBotApiValidator
         return true;
     }
 
-    private static bool GetAutoEscape(JsonElement parameters) => parameters.TryGetProperty("auto_escape", out var value)
-        ? value.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw new ApiValidationException(OneBotRetCodes.InvalidRequest, "'auto_escape' must be a boolean.") }
-        : false;
+    private static bool GetAutoEscape(JsonElement parameters)
+    {
+        if (!parameters.TryGetProperty("auto_escape", out var value)) return false;
+        if (value.ValueKind is JsonValueKind.True or JsonValueKind.False) return value.GetBoolean();
+        if (value.ValueKind == JsonValueKind.String) return ParseBooleanString(value.GetString()!, "auto_escape").GetBoolean();
+        throw new ApiValidationException(OneBotRetCodes.InvalidRequest, "'auto_escape' must be a boolean.");
+    }
 
     private static IReadOnlyList<MessageSegment> ReadMessage(JsonElement message, bool autoEscape)
     {
@@ -323,9 +368,6 @@ public static class OneBotApiValidator
             throw new ApiValidationException(OneBotRetCodes.InvalidRequest, "set_group_anonymous_ban requires anonymous or anonymous_flag/flag.");
         return (anonymous, flag);
     }
-
-    private static long? TryInt64(JsonElement parameters, string name) =>
-        parameters.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
 
     private static string? GetString(JsonElement parameters, string name) =>
         parameters.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

@@ -14,13 +14,11 @@ public sealed class SqliteAccountStore : IAccountStore, IDisposable
     private sealed record ProfileRecord(string Id, string Uin, string Nickname, string Signature, string? AvatarUrl);
     private readonly SqliteConnection _connection;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly ISecureCredentialStore _credentials;
     private readonly string _directory;
 
     public SqliteAccountStore(string directory, ISecureCredentialStore credentials)
     {
         _directory = Path.GetFullPath(directory);
-        _credentials = credentials;
         Directory.CreateDirectory(_directory);
         _connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_directory, "accounts.db"), Pooling = false }.ToString());
         _connection.Open();

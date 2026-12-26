@@ -35,5 +35,7 @@ public sealed class CliHostContext
         catch (System.Text.Json.JsonException ex) { throw new ConfigurationCliException($"Invalid configuration JSON: {ex.Message}"); }
         catch (IOException ex) { throw new ConfigurationCliException($"Cannot read configuration: {ex.Message}"); }
         catch (UnauthorizedAccessException ex) { throw new ConfigurationCliException($"Cannot access configuration: {ex.Message}"); }
+        catch (ArgumentException ex) { throw new ConfigurationCliException($"Invalid configuration path or value: {ex.Message}"); }
+        catch (NotSupportedException ex) { throw new ConfigurationCliException($"Unsupported configuration path or value: {ex.Message}"); }
     }
 }

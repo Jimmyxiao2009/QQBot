@@ -240,6 +240,6 @@ public sealed class OneBotApiClientTests
         Assert.ThrowsAnyAsync<ArgumentException>(() => client.PostAsync("send_msg", "not an object"));
     }
 
-    private sealed record Friend([property: JsonPropertyName("user_id")] long UserId, string Nickname);
-    private sealed record MessageResult([property: JsonPropertyName("message_id")] int MessageId);
+    public sealed record Friend([property: JsonPropertyName("user_id")] long UserId, string Nickname);
+    public sealed record MessageResult([property: JsonPropertyName("message_id")] int MessageId);
 }

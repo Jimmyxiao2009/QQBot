@@ -16,7 +16,7 @@ public sealed class ResourceSecurityException : Exception
 public sealed record LoadedResource(byte[] Bytes, string ContentType, string Source);
 
 /// <summary>Loads only explicitly allowed local files, bounded Base64, or public HTTPS resources.</summary>
-public sealed class SafeResourceLoader
+public sealed class SafeResourceLoader : IAsyncDisposable
 {
     private readonly ResourceConfiguration _configuration;
     private readonly HttpClient _http;
@@ -28,6 +28,7 @@ public sealed class SafeResourceLoader
         {
             AllowAutoRedirect = false,
             UseCookies = false,
+            UseProxy = false,
             ConnectTimeout = TimeSpan.FromSeconds(configuration.TimeoutSeconds),
             PooledConnectionLifetime = TimeSpan.FromMinutes(2),
             AutomaticDecompression = DecompressionMethods.None,
@@ -86,6 +87,13 @@ public sealed class SafeResourceLoader
             var info = new FileInfo(path);
             if (info.Length > _configuration.MaxBytes) throw new ResourceSecurityException("Local file exceeds the configured limit.");
             await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            if (OperatingSystem.IsLinux())
+            {
+                var descriptor = stream.SafeFileHandle.DangerousGetHandle().ToInt32();
+                var openedPath = File.ResolveLinkTarget($"/proc/self/fd/{descriptor}", returnFinalTarget: true)?.FullName;
+                if (openedPath is null || !_configuration.AllowedRoots.Select(Path.GetFullPath).Select(ResolveExistingPath).Any(allowed => IsWithin(allowed, openedPath)))
+                    throw new ResourceSecurityException("Opened file is outside resources.allowedRoots.");
+            }
             var bytes = await ReadBoundedAsync(stream, ct);
             return new LoadedResource(bytes, GetContentType(path), "file");
         }
@@ -96,18 +104,21 @@ public sealed class SafeResourceLoader
     private async Task<LoadedResource> LoadHttpsAsync(string input, CancellationToken ct)
     {
         if (!_configuration.AllowHttpsUrls) throw new ResourceSecurityException("HTTPS resources are disabled.");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(_configuration.TimeoutSeconds));
+        var timeoutToken = timeout.Token;
         var current = input;
         for (var redirect = 0; redirect <= _configuration.MaxRedirects; redirect++)
         {
             if (!Uri.TryCreate(current, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
                 !string.IsNullOrEmpty(uri.UserInfo) || !uri.IsDefaultPort)
                 throw new ResourceSecurityException("Only default-port HTTPS resource URLs without embedded credentials are allowed.");
-            await ValidatePublicHostAsync(uri.DnsSafeHost, ct);
+            await ValidatePublicHostAsync(uri.DnsSafeHost, timeoutToken);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
             request.Headers.UserAgent.ParseAdd("QQBot-Host/0.1");
             // Deliberately no Cookie header: user-controlled URLs never receive QQ protocol cookies.
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutToken);
             if ((int)response.StatusCode is >= 300 and < 400)
             {
                 var location = response.Headers.Location;
@@ -120,8 +131,8 @@ public sealed class SafeResourceLoader
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength > _configuration.MaxBytes)
                 throw new ResourceSecurityException("Remote resource exceeds the configured limit.");
-            await using var stream = await response.Content.ReadAsStreamAsync(ct);
-            var bytes = await ReadBoundedAsync(stream, ct);
+            await using var stream = await response.Content.ReadAsStreamAsync(timeoutToken);
+            var bytes = await ReadBoundedAsync(stream, timeoutToken);
             return new LoadedResource(bytes, response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream", "https");
         }
         throw new ResourceSecurityException("Too many resource redirects.");
@@ -169,7 +180,8 @@ public sealed class SafeResourceLoader
             }
             else if (candidate.AddressFamily == AddressFamily.InterNetworkV6)
             {
-                if (!candidate.IsIPv6GlobalUnicast || candidate.GetAddressBytes().AsSpan(0, 12).SequenceEqual(new byte[12]) ||
+                if (candidate.IsIPv6UniqueLocal || (candidate.GetAddressBytes()[0] & 0xE0) != 0x20 ||
+                    candidate.GetAddressBytes().AsSpan(0, 12).SequenceEqual(new byte[12]) ||
                     candidate.ToString().StartsWith("64:ff9b::", StringComparison.OrdinalIgnoreCase) ||
                     candidate.ToString().StartsWith("2002::", StringComparison.OrdinalIgnoreCase))
                     throw new ResourceSecurityException("Non-public IPv6 resource addresses are prohibited.");
@@ -186,18 +198,17 @@ public sealed class SafeResourceLoader
 
     private static string ResolveExistingPath(string path)
     {
-        var current = path;
-        while (!string.IsNullOrEmpty(current))
+        var full = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(full)!;
+        var current = root;
+        foreach (var segment in full[root.Length..].Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
         {
+            if (segment.Length == 0) continue;
+            current = Path.Combine(current, segment);
             if (File.Exists(current) || Directory.Exists(current))
-            {
-                var target = File.ResolveLinkTarget(current, returnFinalTarget: true)?.FullName;
-                if (target is not null) return Path.GetFullPath(target);
-                return Path.GetFullPath(current);
-            }
-            current = Path.GetDirectoryName(current);
+                current = File.ResolveLinkTarget(current, returnFinalTarget: true)?.FullName ?? current;
         }
-        return Path.GetFullPath(path);
+        return Path.GetFullPath(current);
     }
 
     private static string GetContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
@@ -206,4 +217,10 @@ public sealed class SafeResourceLoader
         ".webp" => "image/webp", ".wav" => "audio/wav", ".mp3" => "audio/mpeg",
         ".ogg" => "audio/ogg", ".mp4" => "video/mp4", _ => "application/octet-stream"
     };
+
+    public ValueTask DisposeAsync()
+    {
+        _http.Dispose();
+        return ValueTask.CompletedTask;
+    }
 }

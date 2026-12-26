@@ -35,10 +35,12 @@ Structured logs are bounded in memory and by rotating file count/size. Tokens, c
 
 Authenticated notifications: `account.state`, `account.login-challenge`, `connection.state`, `log`, `metrics`, `onebot.event`. QR data is exposed as `qrCodePngBase64`; `QrToken` is never published.
 
+Retry semantics differ by target: account and reverse-WebSocket `MaxAttempts=0` means unlimited automatic reconnect; HTTP POST `MaxAttempts=0` means no retry and is limited to `0..10`, preventing indefinite head-of-line blocking or duplicate delivery.
+
 ## Real limitations / integration responsibilities
 
 - `IQQProtocol` is supplied by the CLI/application. A real protocol must emit `StateChangedBotEvent` on disconnect/session expiry and throw `LoginFailedException` for rejected credentials. Without those signals the supervisor cannot infer disconnection; polling is intentionally not used.
-- OneBot listeners and reverse targets are supplied by `IOneBotConnection`/`UnifiedOneBotConnection`. If none is registered, connection state is `not_configured` and start/save commands return errors.
+- OneBot listeners and reverse targets are supplied by `IOneBotConnection`/`UnifiedOneBotConnection`. If none is registered, connection state is `not_configured` and start/save commands return errors. Unified connections are single-start in v1: after `Stop`, recreate the Host to start again.
 - The account supervisor is the sole consumer of `IQQProtocol.Events`. It synchronously invokes the registered per-account `IAccountEventPublisher.TryPublish`; projectors must implement that interface (or feed an account event hub) rather than reading `HostRuntime.Events` or the protocol reader.
 - Multiple active connection hosts for one account must share one account event hub; each endpoint leases its own reader. `HostRuntime.Events` is reserved for management notifications and diagnostics.
 - Windows named-pipe transport is not implemented; the default management endpoint on Windows is loopback TCP `127.0.0.1:6700`. Unix supports `pipe:<name>` (`Path.GetTempPath()/name.sock`) and `unix:<absolute-path>`.

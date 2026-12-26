@@ -43,7 +43,7 @@ Login writes the QR PNG to `<data-dir>/login-qrcodes/<account-id>.png`, with mod
 
 ## Composition and verification boundary
 
-The CLI registers the real `QqProtocol` per account, a distinct native signer/device identity under `security/accounts/<account-hash>/`, account-scoped OneBot API/quick-operation handlers, one event projector/publisher per account, an account event hub, and `UnifiedOneBotConnection` instances for configured OneBot connections. The Supervisor remains the only consumer of `IQQProtocol.Events`; it synchronously publishes realtime events to account publishers.
+The CLI registers the real `QqProtocol` per account, a distinct native signer/device identity under `security/accounts/<account-hash>/`, account-scoped OneBot API/quick-operation handlers, a bounded `_async` queue per account, one event projector/publisher per account, an account event hub, and `UnifiedOneBotConnection` instances for configured OneBot connections. The Supervisor remains the only consumer of `IQQProtocol.Events`; it synchronously publishes realtime events to account publishers. CLI shutdown stops accepting new `_async` work and drains accepted work before stopping account protocols, including the temporary login Host.
 
 `doctor` validates configuration through the Host loader, probes private storage write access, runs `NativeCryptoInterop.SelfCheck`, and reports native `unavailable`/`failed` rather than fabricating a pass. It does not log in to QQ and does not prove real QQ authentication.
 

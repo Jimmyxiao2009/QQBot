@@ -25,7 +25,7 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
     private readonly List<OneBotEventSubscription> _subscriptions = [];
     private readonly object _lifecycleGate = new();
     private bool _startCalled;
-    private bool _stopCalled;
+    private TaskCompletionSource? _stopCompletion;
 
     private UnifiedOneBotConnection(ConnectionConfiguration configuration, IOneBotApiHandler apiHandler,
         IOneBotEventSource eventSource, IOneBotQuickOperationHandler? quickHandler, long? selfId,
@@ -41,7 +41,7 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
         ArgumentNullException.ThrowIfNull(eventSource);
         _quickHandler = quickHandler;
         _selfId = selfId;
-        _stateSink = new ConnectionStateSink(stateSink ?? NullTransportStateSink.Instance);
+        _stateSink = new ConnectionStateSink(ConnectionId, stateSink ?? NullTransportStateSink.Instance, ReportState);
         _sharedHub = accountEvents;
         _ownedHub = accountEvents is null ? new OneBotAccountEventHub(eventSource) : null;
     }
@@ -51,6 +51,10 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
 
     /// <summary>stopped, starting, running, degraded, stopping, or failed.</summary>
     public string State => _stateSink.State;
+    public string? LastError => _stateSink.LastError;
+    public event EventHandler? StateChanged;
+
+    private void ReportState(string state, string? error) => StateChanged?.Invoke(this, EventArgs.Empty);
 
     public static IOneBotConnection FromConfiguration(ConnectionConfiguration configuration,
         IOneBotApiHandler apiHandler, IOneBotEventSource eventSource,
@@ -62,7 +66,7 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
     {
         lock (_lifecycleGate)
         {
-            if (_startCalled || _stopCalled)
+            if (_startCalled || _stopCompletion is not null)
                 throw new InvalidOperationException("A unified connection can be started only once.");
             _startCalled = true;
             _stateSink.BeginStart();
@@ -236,42 +240,58 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
         _stateSink.RecordFailure(id, kind, ex);
     }
 
-    public async Task StopAsync(CancellationToken cancellationToken = default)
+    public Task StopAsync(CancellationToken cancellationToken = default)
     {
         lock (_lifecycleGate)
         {
-            if (_stopCalled) return;
-            _stopCalled = true;
+            if (_stopCompletion is not null) return _stopCompletion.Task;
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _stopCompletion = completion;
             _stateSink.BeginStop();
+            _ = StopCoreAsync(completion, cancellationToken);
+            return completion.Task;
         }
+    }
 
-        // Every target is stopped even when an earlier one faults or cancellation is requested.
-        foreach (var endpoint in _endpoints.ToArray())
+    private async Task StopCoreAsync(TaskCompletionSource completion, CancellationToken cancellationToken)
+    {
+        try
         {
-            try
+            // Every target is stopped even when an earlier one faults or cancellation is requested.
+            foreach (var endpoint in _endpoints.ToArray())
             {
-                await endpoint.DisposeAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await endpoint.DisposeAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    _stateSink.RecordFailure("connection", "stop", new TimeoutException("Stop cancelled; remaining endpoints are still released independently."));
+                }
+                catch (Exception ex)
+                {
+                    _stateSink.RecordFailure("connection", "stop", ex);
+                }
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            _endpoints.Clear();
+
+            foreach (var subscription in _subscriptions) subscription.Dispose();
+            _subscriptions.Clear();
+
+            if (_ownedHub is not null)
             {
-                _stateSink.RecordFailure("connection", "stop", new TimeoutException("Stop cancelled; remaining endpoints are still released independently."));
+                try { await _ownedHub.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception ex) { _stateSink.RecordFailure("connection", "events", ex); }
             }
-            catch (Exception ex)
-            {
-                _stateSink.RecordFailure("connection", "stop", ex);
-            }
+            _stateSink.FinishStop();
+            completion.TrySetResult();
         }
-        _endpoints.Clear();
-
-        foreach (var subscription in _subscriptions) subscription.Dispose();
-        _subscriptions.Clear();
-
-        if (_ownedHub is not null)
+        catch (Exception ex)
         {
-            try { await _ownedHub.DisposeAsync().ConfigureAwait(false); }
-            catch (Exception ex) { _stateSink.RecordFailure("connection", "events", ex); }
+            _stateSink.RecordFailure("connection", "stop", ex);
+            _stateSink.FinishStop();
+            completion.TrySetException(ex);
         }
-        _stateSink.FinishStop();
     }
 
     private static ReverseWebSocketConfiguration ToTransport(ReverseWebSocketConfiguration source, string? token) => new()
@@ -288,36 +308,46 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
         MaxMessageBytes = 1024 * 1024
     };
 
-    private static HttpPostConfiguration ToTransport(HttpPostConfiguration source, string? token) => new()
+    private static HttpPostConfiguration ToTransport(HttpPostConfiguration source, string? token)
     {
-        Id = source.Id,
-        Url = source.Url,
-        Enabled = source.Enabled,
-        Secret = token,
-        InitialDelay = TimeSpan.FromMilliseconds(source.Retry.InitialDelayMs),
-        MaxDelay = TimeSpan.FromMilliseconds(source.Retry.MaxDelayMs),
-        Jitter = source.Retry.Jitter,
-        Multiplier = source.Retry.Multiplier,
-        // Transport MaxRetries excludes the first attempt; Host MaxAttempts includes it.
-        MaxRetries = source.Retry.MaxAttempts == 0 ? 10 : Math.Clamp(source.Retry.MaxAttempts - 1, 0, 10),
-        Timeout = TimeSpan.FromSeconds(30)
-    };
+        // HTTP POST retries are finite because retrying inline blocks delivery of later events.
+        // POST-specific semantics: zero means no retry (unlike reverse WebSocket's unlimited retry).
+        if (source.Retry.MaxAttempts > 10)
+            throw new InvalidOperationException("HTTP POST retry.maxAttempts must be between 0 and 10; zero disables retries.");
+        return new HttpPostConfiguration
+        {
+            Id = source.Id,
+            Url = source.Url,
+            Enabled = source.Enabled,
+            Secret = token,
+            InitialDelay = TimeSpan.FromMilliseconds(source.Retry.InitialDelayMs),
+            MaxDelay = TimeSpan.FromMilliseconds(source.Retry.MaxDelayMs),
+            Jitter = source.Retry.Jitter,
+            Multiplier = source.Retry.Multiplier,
+            MaxRetries = source.Retry.MaxAttempts,
+            Timeout = TimeSpan.FromSeconds(30)
+        };
+    }
 
-    private sealed class ConnectionStateSink(ITransportStateSink inner) : ITransportStateSink
+    private sealed class ConnectionStateSink(string connectionId, ITransportStateSink inner,
+        Action<string, string?> stateChanged) : ITransportStateSink
     {
         private readonly ConcurrentDictionary<string, byte> _failures = new(StringComparer.Ordinal);
+        private int _postDrops;
         private int _active;
         private int _started;
         private string _state = "stopped";
+        private string? _lastError;
 
         public string State => Volatile.Read(ref _state);
+        public string? LastError => _lastError;
 
         public void BeginStart()
         {
             _failures.Clear();
             Volatile.Write(ref _active, 0);
             Volatile.Write(ref _started, 0);
-            Volatile.Write(ref _state, "starting");
+            SetState("starting");
         }
 
         public void RecordStarted() => Interlocked.Increment(ref _active);
@@ -328,8 +358,8 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
             Refresh();
         }
 
-        public void BeginStop() => Volatile.Write(ref _state, "stopping");
-        public void FinishStop() => Volatile.Write(ref _state, "stopped");
+        public void BeginStop() => SetState("stopping");
+        public void FinishStop() => SetState("stopped");
 
         public void RecordFailure(string id, string kind, Exception ex)
         {
@@ -339,8 +369,11 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
 
         public void RecordDrop(string id)
         {
-            try { inner.Publish(new TransportStateChanged(id, "http-post-drop", false, "Event dropped because the HTTP POST consumer was too slow.", DateTimeOffset.UtcNow)); }
-            catch { /* Observers must never break transport supervision. */ }
+            var count = Interlocked.Increment(ref _postDrops);
+            // Report the first drop and exponentially spaced totals, avoiding a log storm per event.
+            if (count != 1 && (count & (count - 1)) != 0) return;
+            Publish(new TransportStateChanged(id, "http-post-drop", false,
+                $"HTTP POST event queue overflowed; dropped events so far: {count}.", DateTimeOffset.UtcNow));
         }
 
         public void Publish(TransportStateChanged state)
@@ -348,15 +381,30 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
             var key = Key(state.EndpointId, state.Kind);
             if (state.Connected) _failures.TryRemove(key, out _);
             else if (state.Error is not null) _failures.TryAdd(key, 1);
-            try { inner.Publish(state); }
+            if (!string.IsNullOrEmpty(state.Error)) _lastError = state.Error;
+            else if (state.Connected) _lastError = null;
+            try { inner.Publish(Scope(state)); }
             catch { /* Observers must never break transport supervision. */ }
             Refresh();
         }
 
+        private TransportStateChanged Scope(TransportStateChanged state) =>
+            state.EndpointId.StartsWith(connectionId + ":", StringComparison.Ordinal)
+                ? state
+                : state with { EndpointId = connectionId + ":" + state.EndpointId };
+
         private void Refresh()
         {
             if (Volatile.Read(ref _started) == 0 || Volatile.Read(ref _state) == "stopping" || Volatile.Read(ref _state) == "stopped") return;
-            Volatile.Write(ref _state, Volatile.Read(ref _active) == 0 ? "failed" : _failures.IsEmpty ? "running" : "degraded");
+            SetState(Volatile.Read(ref _active) == 0 ? "failed" : _failures.IsEmpty ? "running" : "degraded");
+        }
+
+        private void SetState(string state)
+        {
+            if (Volatile.Read(ref _state) == state) return;
+            Volatile.Write(ref _state, state);
+            try { stateChanged(state, _lastError); }
+            catch { /* Management observers must never break transport supervision. */ }
         }
 
         private static string Key(string id, string kind) => id + "\n" + kind;

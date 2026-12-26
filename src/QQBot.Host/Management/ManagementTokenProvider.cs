@@ -6,24 +6,23 @@ namespace QQBot.Host.Management;
 /// <summary>Generates and persists one installation token with owner-only permissions.</summary>
 public sealed class ManagementTokenProvider
 {
-    private readonly string _path;
     private readonly byte[] _hash;
 
     public ManagementTokenProvider(string path)
     {
-        _path = Path.GetFullPath(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        if (File.Exists(_path))
+        path = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if (File.Exists(path))
         {
-            ValidatePermissions(_path);
-            var token = File.ReadAllText(_path).Trim();
+            ValidatePermissions(path);
+            var token = File.ReadAllText(path).Trim();
             if (token.Length is < 32 or > 512) throw new InvalidOperationException("Management token file has invalid contents.");
             _hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         }
         else
         {
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-            var temp = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 using (var stream = new FileStream(temp, PrivateFileOptions()))
@@ -32,7 +31,7 @@ public sealed class ManagementTokenProvider
                     stream.Flush(true);
                 }
                 ValidatePermissions(temp);
-                File.Move(temp, _path);
+                File.Move(temp, path);
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }
             _hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));

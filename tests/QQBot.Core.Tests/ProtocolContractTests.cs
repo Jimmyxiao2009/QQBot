@@ -34,4 +34,18 @@ public class ProtocolContractTests
         Assert.Contains("GetForwardedMessages", exception.Message);
         Assert.Throws<ArgumentOutOfRangeException>(() => new ProtocolCapabilityException(QQBotProtocolCapability.None));
     }
+
+    [Fact]
+    public void UnknownSendOutcomeCarriesProvisionalReceiptAndForbidsBlindRetry()
+    {
+        var account = QQBot.Core.Identity.AccountId.Create("qq-1");
+        var chat = QQBot.Core.Identity.ChatId.Private("123");
+        var receipt = new QQBot.Core.Models.MessageReceipt(account, chat, "provisional-local-id", DateTimeOffset.UtcNow);
+        var exception = new ProtocolMessageSendOutcomeUnknownException(receipt);
+        Assert.Same(receipt, exception.ProvisionalReceipt);
+        Assert.Equal(account, exception.AccountId);
+        Assert.Equal(chat, exception.ChatId);
+        Assert.Contains("do not automatically resend", exception.Message);
+        Assert.Contains("not treat the provisional receipt as a confirmed message_id", exception.Message);
+    }
 }

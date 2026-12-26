@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Globalization;
+using System.Numerics;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -57,6 +59,7 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         bool notifyConnected = false;
+        ClientWebSocket? startedSocket = null;
         try
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
@@ -65,6 +68,7 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
                 return;
             }
 
+            _stopCts?.Dispose();
             CancellationTokenSource stopCts = new();
             _stopCts = stopCts;
             ClientWebSocket? socket = null;
@@ -73,6 +77,7 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
                 using CancellationTokenSource connectionCts =
                     CancellationTokenSource.CreateLinkedTokenSource(stopCts.Token, cancellationToken);
                 socket = await ConnectAsync(connectionCts.Token).ConfigureAwait(false);
+                startedSocket = socket;
                 Volatile.Write(ref _socket, socket);
                 _runTask = RunAsync(socket, stopCts.Token);
                 notifyConnected = true;
@@ -92,7 +97,9 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
             _lifecycleGate.Release();
         }
 
-        if (notifyConnected)
+        if (notifyConnected
+            && ReferenceEquals(Volatile.Read(ref _socket), startedSocket)
+            && startedSocket?.State == WebSocketState.Open)
         {
             RaiseConnected(1);
         }
@@ -121,7 +128,7 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
         JsonElement correlation = echo is { } supplied && supplied.ValueKind is not JsonValueKind.Undefined
             ? supplied.Clone()
             : JsonSerializer.SerializeToElement(Guid.NewGuid().ToString("N"), OneBotJson.Options);
-        string correlationKey = JsonSerializer.Serialize(correlation, OneBotJson.Options);
+        string correlationKey = GetEchoKey(correlation);
 
         var completion = new TaskCompletionSource<OneBotApiResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!_pending.TryAdd(correlationKey, completion))
@@ -208,15 +215,14 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
             _runTask = null;
             stopCts?.Cancel();
             Volatile.Read(ref _socket)?.Abort();
+            if (runTask is not null)
+            {
+                await runTask.ConfigureAwait(false);
+            }
         }
         finally
         {
             _lifecycleGate.Release();
-        }
-
-        if (runTask is not null)
-        {
-            await runTask.ConfigureAwait(false);
         }
 
         stopCts?.Dispose();
@@ -359,6 +365,11 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
                 return;
             }
 
+            if (result.MessageType != WebSocketMessageType.Text)
+            {
+                throw new OneBotWebSocketException("OneBot WebSocket messages must be UTF-8 JSON text frames.");
+            }
+
             if (message.Length + result.Count > _options.MaxReceiveMessageSize)
             {
                 throw new OneBotWebSocketException(
@@ -401,7 +412,7 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
                 throw new OneBotProtocolException("An OneBot API response is missing its request echo.");
             }
 
-            string key = JsonSerializer.Serialize(response.Echo.Value, OneBotJson.Options);
+            string key = GetEchoKey(response.Echo.Value);
             if (!_pending.TryRemove(key, out TaskCompletionSource<OneBotApiResponse>? completion))
             {
                 ReportError(new OneBotProtocolException("An OneBot API response had no matching pending request."));
@@ -453,6 +464,101 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
         }
 
         return stream.ToArray();
+    }
+
+    private static string GetEchoKey(JsonElement echo)
+    {
+        using MemoryStream stream = new();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            WriteCanonicalEcho(writer, echo);
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static void WriteCanonicalEcho(Utf8JsonWriter writer, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                KeyValuePair<string, JsonElement>[] properties = value.EnumerateObject()
+                    .OrderBy(property => property.Name, StringComparer.Ordinal)
+                    .ToArray();
+                foreach (KeyValuePair<string, JsonElement> property in properties)
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteCanonicalEcho(writer, property.Value);
+                }
+
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (JsonElement item in value.EnumerateArray())
+                {
+                    WriteCanonicalEcho(writer, item);
+                }
+
+                writer.WriteEndArray();
+                break;
+            case JsonValueKind.Number:
+                WriteCanonicalNumber(writer, value);
+                break;
+            default:
+                value.WriteTo(writer);
+                break;
+        }
+    }
+
+    private static void WriteCanonicalNumber(Utf8JsonWriter writer, JsonElement value)
+    {
+        string raw = value.GetRawText();
+        int lowerExponent = raw.IndexOf('e');
+        int upperExponent = raw.IndexOf('E');
+        int exponentSeparator = lowerExponent < 0 ? upperExponent : lowerExponent;
+        string mantissa = exponentSeparator < 0 ? raw : raw[..exponentSeparator];
+        string exponentText = exponentSeparator < 0 ? "0" : raw[(exponentSeparator + 1)..];
+        if (!BigInteger.TryParse(exponentText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out BigInteger exponent))
+        {
+            // JsonElement only exposes validated JSON numbers, so this is defensive.
+            writer.WriteRawValue(raw, skipInputValidation: true);
+            return;
+        }
+
+        string sign = mantissa.StartsWith('-') ? "-" : string.Empty;
+        if (sign.Length > 0)
+        {
+            mantissa = mantissa[1..];
+        }
+
+        int decimalPoint = mantissa.IndexOf('.');
+        int fractionLength = decimalPoint < 0 ? 0 : mantissa.Length - decimalPoint - 1;
+        string digits = decimalPoint < 0 ? mantissa : mantissa.Remove(decimalPoint, 1);
+        int firstSignificant = 0;
+        while (firstSignificant < digits.Length && digits[firstSignificant] == '0')
+        {
+            firstSignificant++;
+        }
+
+        if (firstSignificant == digits.Length)
+        {
+            writer.WriteRawValue("0", skipInputValidation: true);
+            return;
+        }
+
+        digits = digits[firstSignificant..];
+        BigInteger decimalExponent = exponent - fractionLength;
+        int end = digits.Length;
+        while (end > 0 && digits[end - 1] == '0')
+        {
+            end--;
+            decimalExponent++;
+        }
+
+        string canonical = sign + digits[..end] + "e" + decimalExponent.ToString(CultureInfo.InvariantCulture);
+        writer.WriteRawValue(canonical, skipInputValidation: true);
     }
 
     private TimeSpan GetReconnectDelay(int failures)

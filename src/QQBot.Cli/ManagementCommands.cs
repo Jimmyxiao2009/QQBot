@@ -1,6 +1,7 @@
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading.Channels;
+using QQBot.Native;
 using QQBot.Host;
 using QQBot.Host.Configuration;
 
@@ -24,7 +25,11 @@ public static class ManagementCommands
                 // that an existing Host is reused and no second listener is created.
                 composition = CliComposition.Create(context.Builder);
                 ownedRuntime = context.Builder.Build();
-                await ownedRuntime.StartAsync(cancellationToken);
+                try { await ownedRuntime.StartAsync(cancellationToken); }
+                catch (Exception ex) when (ex is InvalidOperationException or NativeUnavailableException or DllNotFoundException or BadImageFormatException)
+                {
+                    throw new UnavailableException($"The temporary Host could not initialize QQ protocol/native services: {ex.Message}");
+                }
                 stream = await ManagementEndpoint.ConnectAsync(endpoint, cancellationToken);
             }
             catch (SocketException ex) { throw new UnavailableException($"No QQBot Host is listening at {endpoint.Listen}. Start it with 'qqbot run'. ({ex.Message})"); }
@@ -54,7 +59,15 @@ public static class ManagementCommands
         }
         finally
         {
-            if (ownedRuntime is not null) await ownedRuntime.DisposeAsync();
+            if (ownedRuntime is not null)
+            {
+                if (composition is not null)
+                {
+                    try { await composition.StopAsync().WaitAsync(TimeSpan.FromSeconds(15)); }
+                    catch (TimeoutException) { output.Error("drain_timeout", "Background queue drain timed out; remaining work was cancelled."); }
+                }
+                await ownedRuntime.DisposeAsync();
+            }
             composition?.Dispose();
         }
     }
@@ -189,7 +202,11 @@ public static class ManagementCommands
         byte[] png;
         try { png = Convert.FromBase64String(base64); }
         catch (FormatException) { throw new UnavailableException("Host returned invalid base64 QR data."); }
-        return SecureQrFileStore.Write(dataDirectory, accountId, png);
+        try { return SecureQrFileStore.Write(dataDirectory, accountId, png); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new UnavailableException($"Could not write the private QR file: {ex.Message}");
+        }
     }
 
     private static string? GetString(JsonElement element, params string[] names)

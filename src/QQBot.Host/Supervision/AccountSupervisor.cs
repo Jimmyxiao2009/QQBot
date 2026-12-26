@@ -21,6 +21,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private CancellationTokenSource? _accountCancellation;
     private Task? _loop;
+    private bool _stopping;
     private IQQProtocol? _protocol;
     private AccountStateMachine _stateMachine = new();
     private TaskCompletionSource<Exception?>? _disconnected;
@@ -46,7 +47,16 @@ public sealed class AccountSupervisor : IAsyncDisposable
     public int ReconnectAttempt { get; private set; }
 
     public Task StartAsync(CancellationToken cancellationToken = default) => StartCoreAsync(cancellationToken);
-    public Task ReconnectAsync(CancellationToken cancellationToken = default) => StartCoreAsync(cancellationToken);
+    public Task ReconnectAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_loop is { IsCompleted: false })
+        {
+            Volatile.Read(ref _disconnected)?.TrySetResult(new ReconnectRequestedException());
+            return Task.CompletedTask;
+        }
+        return StartCoreAsync(cancellationToken);
+    }
 
     private async Task StartCoreAsync(CancellationToken ct)
     {
@@ -54,6 +64,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
         try
         {
             if (_loop is { IsCompleted: false }) return;
+            if (_stopping) throw new InvalidOperationException("Account is stopping.");
             // Core state machines have terminal states; a manual new lifecycle gets a fresh instance.
             if (State is AccountState.Stopped or AccountState.Faulted or AccountState.SessionExpired) _stateMachine = new AccountStateMachine();
             _protocolReady = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -61,6 +72,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
             _accountCancellation?.Dispose();
             _accountCancellation = new CancellationTokenSource();
             _loop = RunAsync(_accountCancellation.Token);
+            _stopping = false;
         }
         finally { _lifecycle.Release(); }
     }
@@ -90,11 +102,11 @@ public sealed class AccountSupervisor : IAsyncDisposable
                     else Transition(AccountState.AwaitingLogin);
                     ReconnectAttempt = 0;
                     var disconnected = _disconnected;
-                    await Task.WhenAny(disconnected.Task, Task.Delay(Timeout.Infinite, ct));
-                    ct.ThrowIfCancellationRequested();
+                    await disconnected.Task.WaitAsync(ct);
                     throw await disconnected.Task ?? new InvalidOperationException("Protocol connection closed.");
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
+                catch (ReconnectRequestedException) { continue; }
                 catch (SessionExpiredException ex) { SetTerminal(ex, AccountState.SessionExpired, true); break; }
                 catch (LoginFailedException ex) { SetTerminal(ex, AccountState.Faulted, true); break; }
                 catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or TypeInitializationException)
@@ -154,6 +166,8 @@ public sealed class AccountSupervisor : IAsyncDisposable
             return false;
         }
                 ReconnectAttempt = attempt;
+        if (State is AccountState.AwaitingLogin or AccountState.AwaitingScan or AccountState.AwaitingConfirmation or AccountState.LoggingIn)
+            Transition(AccountState.Connecting);
         Transition(AccountState.Reconnecting);
         _metrics.Reconnect();
         var jitter = 1 + (Random.Shared.NextDouble() * 2 - 1) * _configuration.Reconnect.Jitter;
@@ -174,10 +188,18 @@ public sealed class AccountSupervisor : IAsyncDisposable
         return challenge;
     }
 
-    public Task StopAsync()
+    public async Task StopAsync(CancellationToken cancellationToken = default)
     {
-        _accountCancellation?.Cancel();
-        return _loop ?? Task.CompletedTask;
+        Task? loop;
+        await _lifecycle.WaitAsync(cancellationToken);
+        try
+        {
+            _stopping = true;
+            _accountCancellation?.Cancel();
+            loop = _loop;
+        }
+        finally { _lifecycle.Release(); }
+        if (loop is not null) await loop.WaitAsync(cancellationToken);
     }
 
     public async Task WaitUntilInitializedAsync(CancellationToken cancellationToken = default)
@@ -247,6 +269,10 @@ public sealed class AccountSupervisor : IAsyncDisposable
             _ => AccountState.Faulted
         };
         if (State is not (AccountState.Faulted or AccountState.SessionExpired)) Transition(next);
+        if (challenge.Stage == LoginStage.Expired)
+            Volatile.Read(ref _disconnected)?.TrySetResult(new SessionExpiredException(Id, "Login QR challenge expired."));
+        else if (challenge.Stage == LoginStage.Failed)
+            Volatile.Read(ref _disconnected)?.TrySetResult(new LoginFailedException(Id, challenge.Message ?? "Login challenge failed."));
         _publish(new LoginChallengeHostEvent(Id, challenge));
     }
 
@@ -259,9 +285,10 @@ public sealed class AccountSupervisor : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        _accountCancellation?.Cancel();
-        if (_loop is not null) await _loop;
+        await StopAsync();
         _accountCancellation?.Dispose();
         _lifecycle.Dispose();
     }
+
+    private sealed class ReconnectRequestedException : Exception;
 }

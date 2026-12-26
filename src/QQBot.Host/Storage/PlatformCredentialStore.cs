@@ -157,6 +157,11 @@ public sealed class PlatformCredentialStore : ISecureCredentialStore, QQBot.Core
     {
         var path = EncryptedPath(accountId, name);
         if (!File.Exists(path)) return null;
+        if (!OperatingSystem.IsWindows())
+        {
+            UnixValidateUserFile(path);
+            if (new FileInfo(path).LinkTarget is not null) throw new SecureCredentialStoreException("Encrypted credential files cannot be symbolic links.");
+        }
         var payload = await File.ReadAllBytesAsync(path, ct);
         var header = Encoding.ASCII.GetBytes("QQBK1");
         if (payload.Length < header.Length + 28 || !payload.AsSpan(0, header.Length).SequenceEqual(header))
@@ -276,21 +281,26 @@ public sealed class PlatformCredentialStore : ISecureCredentialStore, QQBot.Core
         var start = new System.Diagnostics.ProcessStartInfo("secret-tool") { RedirectStandardInput = true, RedirectStandardError = true, UseShellExecute = false };
         start.ArgumentList.Add(command);
         if (command == "store") { start.ArgumentList.Add("--label=QQBot credential"); }
-        var attributes = $"account {key}";
-        start.ArgumentList.Add(attributes);
+        start.ArgumentList.Add("account");
+        start.ArgumentList.Add(key);
         return RunProcessAsync(start, value, ct, allowMissing);
     }
 
     private async Task<byte[]?> ReadSecretToolAsync(string key, CancellationToken ct)
     {
         var start = new System.Diagnostics.ProcessStartInfo("secret-tool") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        start.ArgumentList.Add("lookup"); start.ArgumentList.Add($"account {key}");
+        start.ArgumentList.Add("lookup"); start.ArgumentList.Add("account"); start.ArgumentList.Add(key);
         using var process = System.Diagnostics.Process.Start(start) ?? throw new SecureCredentialStoreException("secret-tool is unavailable.");
         using var buffer = new MemoryStream();
         var output = process.StandardOutput.BaseStream.CopyToAsync(buffer, ct);
         var error = process.StandardError.ReadToEndAsync(ct);
         await process.WaitForExitAsync(ct);
-        if (process.ExitCode != 0) return null;
+        if (process.ExitCode != 0)
+        {
+            var errorText = await error;
+            if (errorText.Contains("not found", StringComparison.OrdinalIgnoreCase) || errorText.Contains("no matching", StringComparison.OrdinalIgnoreCase)) return null;
+            throw new SecureCredentialStoreException($"Secret Service lookup failed (exit {process.ExitCode}): {errorText}");
+        }
         await output; return buffer.ToArray();
     }
 

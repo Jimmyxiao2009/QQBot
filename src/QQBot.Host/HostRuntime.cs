@@ -23,6 +23,10 @@ public sealed class HostRuntime : IAsyncDisposable
     private readonly ConcurrentDictionary<string, AccountSupervisor> _supervisors = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, IOneBotConnection> _connections = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, IAccountEventPublisher> _accountEventPublishers = new(StringComparer.Ordinal);
+    private readonly ConcurrentBag<Task> _backgroundTasks = new();
+    private readonly object _configurationGate = new();
+    private readonly object _stopGate = new();
+    private Task? _stopTask;
     private Func<string, IAccountEventPublisher>? _accountPublisherFactory;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Task _eventPump;
@@ -46,7 +50,7 @@ public sealed class HostRuntime : IAsyncDisposable
         ApiInvoker = apiInvoker;
         NativeDiagnostics = nativeDiagnostics;
         StartedAtUtc = DateTimeOffset.UtcNow;
-        foreach (var connection in connections) _connections[connection.ConnectionId] = connection;
+        foreach (var connection in connections) RegisterConnection(connection);
         foreach (var account in configuration.Accounts) AddSupervisor(account);
         _eventPump = PumpEventsAsync(eventSink);
         _metricsPump = PumpMetricsAsync();
@@ -96,31 +100,68 @@ public sealed class HostRuntime : IAsyncDisposable
             await _management.StopAsync();
             throw;
         }
-        foreach (var connection in _connections.Values)
+        try
         {
-            var config = Configuration.Connections.FirstOrDefault(x => x.Id == connection.ConnectionId);
-            if (config?.Enabled != true) continue;
+        var enabledConnections = _connections.Values
+            .Where(connection => Configuration.Connections.FirstOrDefault(x => x.Id == connection.ConnectionId)?.Enabled == true)
+            .ToArray();
+        var connectionFailures = new List<(IOneBotConnection Connection, Exception Error)>();
+        foreach (var connection in enabledConnections)
+        {
             try { await connection.StartAsync(_lifetime.Token); }
-            catch (Exception ex)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception ex) { connectionFailures.Add((connection, ex)); }
+        }
+        if (enabledConnections.Length > 0 && connectionFailures.Count == enabledConnections.Length)
+        {
+            var failure = new AggregateException("All enabled OneBot connections failed to start.", connectionFailures.Select(x => x.Error));
+            foreach (var connection in enabledConnections)
             {
-                Log.Write("error", "connection", "Connection startup failed; sibling connections continue independently.", new() { ["connection"] = connection.ConnectionId, ["error"] = ex.Message });
+                try { await connection.StopAsync(CancellationToken.None); }
+                catch (Exception stopError) { Log.Write("warn", "connection", "Connection cleanup after startup failure also failed.", new() { ["connection"] = connection.ConnectionId, ["error"] = stopError.Message }); }
             }
+            await Task.WhenAll(_supervisors.Values.Select(x => x.StopAsync()));
+            await _management.StopAsync();
+            throw failure;
+        }
+        foreach (var item in connectionFailures)
+        {
+            var connectionFailure = item.Error as AggregateException ?? new AggregateException(item.Error);
+            foreach (var ex in connectionFailure.Flatten().InnerExceptions)
+                Log.Write("error", "connection", "Connection startup failed; sibling connections continue independently.", new() { ["connection"] = item.Connection.ConnectionId, ["error"] = ex.Message });
+        }
+        }
+        catch
+        {
+            await _management.StopAsync();
+            await Task.WhenAll(_supervisors.Values.Select(x => x.StopAsync()));
+            throw;
         }
     }
 
-    public async Task StopAsync()
+    public Task StopAsync()
     {
-        if (Interlocked.Exchange(ref _started, 0) == 0 && _lifetime.IsCancellationRequested) return;
+        lock (_stopGate) return _stopTask ??= StopCoreAsync();
+    }
+
+    private async Task StopCoreAsync()
+    {
+        Interlocked.Exchange(ref _started, 0);
         await _lifetime.CancelAsync();
         if (_management is not null) await _management.StopAsync();
         await Task.WhenAll(_supervisors.Values.Select(x => x.StopAsync()));
         await Task.WhenAll(_connections.Values.Select(x => x.StopAsync(CancellationToken.None)));
+        await Task.WhenAll(_backgroundTasks.ToArray());
     }
 
     public HostSnapshot Snapshot() => new("0.1.0-alpha.1", StartedAtUtc, (long)(DateTimeOffset.UtcNow - StartedAtUtc).TotalSeconds,
-        _started == 1, ProtocolConfigured,
-        _supervisors.Values.Select(x => new AccountSummary(x.Id.Value, x.State.ToString(), Configuration.Accounts.FirstOrDefault(a => a.Id == x.Id.Value)?.Enabled ?? false, x.IsOnline, x.ReconnectAttempt, x.LastError)).OrderBy(x => x.Id).ToList(),
-        ConnectionSnapshots(), Metrics.Snapshot());
+        _started == 1, ProtocolConfigured, AccountSnapshots(), ConnectionSnapshots(), Metrics.Snapshot());
+
+    private IReadOnlyList<AccountSummary> AccountSnapshots()
+    {
+        lock (_configurationGate)
+            return _supervisors.Values.Select(x => new AccountSummary(x.Id.Value, x.State.ToString(), Configuration.Accounts.FirstOrDefault(a => a.Id == x.Id.Value)?.Enabled ?? false, x.IsOnline, x.ReconnectAttempt, x.LastError)).OrderBy(x => x.Id).ToList();
+    }
 
     public object Diagnostics()
     {
@@ -138,18 +179,31 @@ public sealed class HostRuntime : IAsyncDisposable
         };
     }
 
-    public IReadOnlyList<ConnectionSummary> ConnectionSnapshots() => Configuration.Connections.Select(config => new ConnectionSummary(config.Id, config.AccountId, config.Kind, config.Enabled,
-        _connections.TryGetValue(config.Id, out var connection) ? connection.State : "not_configured",
-        config.OneBot?.Forward?.Listen ?? config.OneBot?.ReverseWebSockets.FirstOrDefault()?.Url ?? config.OneBot?.HttpPost.FirstOrDefault()?.Url ?? config.Qqwp?.Gateway ?? "",
-        connection?.LastError)).ToList();
+    public IReadOnlyList<ConnectionSummary> ConnectionSnapshots()
+    {
+        lock (_configurationGate)
+            return Configuration.Connections.Select(config => new ConnectionSummary(config.Id, config.AccountId, config.Kind, config.Enabled,
+                _connections.TryGetValue(config.Id, out var connection) ? connection.State : "not_configured",
+                config.OneBot?.Forward?.Listen ?? config.OneBot?.ReverseWebSockets.FirstOrDefault()?.Url ?? config.OneBot?.HttpPost.FirstOrDefault()?.Url ?? config.Qqwp?.Gateway ?? "",
+                connection?.LastError)).ToList();
+    }
+
+    internal IReadOnlyList<AccountConfiguration> AccountConfigurations() { lock (_configurationGate) return Configuration.Accounts.ToArray(); }
+    internal JsonElement ExportConfiguration() { lock (_configurationGate) return JsonSerializer.SerializeToElement(Configuration); }
+    internal void MutateConfiguration(Action mutate)
+    {
+        lock (_configurationGate) { mutate(); ConfigurationLoaderValidationAndPersist(); }
+    }
 
     internal void AddSupervisor(AccountConfiguration account)
     {
-        Directory.CreateDirectory(AccountStore.AccountDirectory(AccountId.Create(account.Id)));
+        var accountDirectory = AccountStore.AccountDirectory(AccountId.Create(account.Id));
+        Directory.CreateDirectory(accountDirectory);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(accountDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         if (_accountPublisherFactory is not null && !_accountEventPublishers.ContainsKey(account.Id))
             RegisterAccountEventPublisher(account.Id, _accountPublisherFactory(account.Id));
         _supervisors[account.Id] = new AccountSupervisor(account, ProtocolFactory, Log, Metrics, Publish, PublishAccountEvent);
-        _ = PersistAccountAsync(account);
+        _backgroundTasks.Add(PersistAccountAsync(account));
     }
 
     internal void RegisterConnection(IOneBotConnection connection)
@@ -157,6 +211,7 @@ public sealed class HostRuntime : IAsyncDisposable
         if (!Configuration.Connections.Any(x => x.Id == connection.ConnectionId))
             throw new InvalidOperationException($"Connection host '{connection.ConnectionId}' has no matching configuration.");
         _connections[connection.ConnectionId] = connection;
+        connection.StateChanged += (_, _) => NotifyConnectionState(connection);
     }
 
     public void RegisterAccountEventPublisher(string accountId, IAccountEventPublisher publisher)
@@ -181,6 +236,9 @@ public sealed class HostRuntime : IAsyncDisposable
         if (_accountEventPublishers.TryGetValue(botEvent.AccountId.Value, out var publisher)) publisher.TryPublish(botEvent);
     }
 
+    private void NotifyConnectionState(IOneBotConnection connection) =>
+        _ = _management?.PublishNotificationAsync("connection.state", new { connectionId = connection.ConnectionId, accountId = connection.AccountId, state = connection.State, error = connection.LastError });
+
     private sealed class CompositeAccountEventPublisher(IEnumerable<IAccountEventPublisher> publishers) : IAccountEventPublisher
     {
         public bool TryPublish(BotEvent botEvent)
@@ -202,7 +260,19 @@ public sealed class HostRuntime : IAsyncDisposable
     }
     internal async Task RemoveSupervisorAsync(string id)
     {
+        string[] connectionIds;
+        lock (_configurationGate) connectionIds = Configuration.Connections.Where(x => x.AccountId == id).Select(x => x.Id).ToArray();
+        foreach (var connectionId in connectionIds)
+        {
+            if (_connections.TryRemove(connectionId, out var connection)) await connection.StopAsync(CancellationToken.None);
+        }
         if (_supervisors.TryRemove(id, out var supervisor)) await supervisor.DisposeAsync();
+        await Task.WhenAll(_backgroundTasks.ToArray());
+        if (_accountEventPublishers.TryRemove(id, out var publisher))
+        {
+            if (publisher is IAsyncDisposable asyncDisposable) await asyncDisposable.DisposeAsync();
+            else if (publisher is IDisposable disposable) disposable.Dispose();
+        }
     }
     public async Task<QQBot.Core.State.LoginChallenge> LoginAsync(string id, bool restoreSession = false, CancellationToken ct = default)
     {
@@ -211,7 +281,7 @@ public sealed class HostRuntime : IAsyncDisposable
             return new QQBot.Core.State.LoginChallenge { AccountId = AccountId.Create(id), Stage = QQBot.Core.State.LoginStage.Online, Message = "Account is already online." };
         return await supervisor.BeginLoginAsync(ct);
     }
-    public void Logout(string id) => GetSupervisor(id).StopAsync().GetAwaiter().GetResult();
+    public Task LogoutAsync(string id, CancellationToken cancellationToken = default) => GetSupervisor(id).StopAsync().WaitAsync(cancellationToken);
     public async Task ReconnectAsync(string id, CancellationToken ct) => await GetSupervisor(id).ReconnectAsync(ct);
     private AccountSupervisor GetSupervisor(string id) => _supervisors.TryGetValue(id, out var supervisor) ? supervisor : throw new InvalidOperationException("Account not found.");
     internal void ConfigurationLoaderValidationAndPersist() => new AtomicConfigurationWriter().Write(Configuration, ConfigPath);
@@ -220,13 +290,15 @@ public sealed class HostRuntime : IAsyncDisposable
         if (!parameters.TryGetProperty("connection", out var element)) throw new InvalidOperationException("Missing connection parameter.");
         ConnectionConfiguration connection;
         if (element.TryGetProperty("oneBot", out _) || element.TryGetProperty("forward", out _) || element.TryGetProperty("qqwp", out _))
-            connection = JsonSerializer.Deserialize<ConnectionConfiguration>(element.GetRawText(), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? throw new InvalidOperationException("Invalid connection.");
+            connection = ConfigurationLoader.ParseConnection(element.GetRawText());
         else
         {
+            if (element.TryGetProperty("enabled", out var enabledValue) && enabledValue.ValueKind != JsonValueKind.Boolean)
+                throw new InvalidOperationException("connection.enabled must be a boolean.");
             connection = new ConnectionConfiguration
             {
                 Id = RequiredConnectionString(element, "id"), AccountId = RequiredConnectionString(element, "accountId"),
-                Enabled = !element.TryGetProperty("enabled", out var enabled) || enabled.ValueKind != JsonValueKind.Boolean || enabled.GetBoolean()
+                Enabled = !element.TryGetProperty("enabled", out var enabled) || enabled.GetBoolean()
             };
             var kind = RequiredConnectionString(element, "kind").ToLowerInvariant();
             var target = RequiredConnectionString(element, "target");
@@ -250,10 +322,11 @@ public sealed class HostRuntime : IAsyncDisposable
         }
         if (_connections.ContainsKey(connection.Id))
             throw new InvalidOperationException("Changing connection configuration requires restarting the Host after stopping its connection host.");
+        string? tokenPath = null;
         if (element.TryGetProperty("accessToken", out var token) && token.ValueKind == JsonValueKind.String && !string.IsNullOrEmpty(token.GetString()))
         {
             var path = Path.Combine(Path.GetDirectoryName(AccountStore.RootDirectory)!, "security", "tokens", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(connection.Id))) + ".token");
-            await WriteProtectedTokenFileAsync(path, token.GetString()!, ct);
+            tokenPath = path;
             if (connection.OneBot is not null)
             {
                 connection.OneBot.AccessTokenFile = path;
@@ -262,9 +335,16 @@ public sealed class HostRuntime : IAsyncDisposable
                 foreach (var post in connection.OneBot.HttpPost) post.AccessTokenFile = path;
             }
         }
-        var index = Configuration.Connections.FindIndex(x => x.Id == connection.Id);
-        if (index < 0) Configuration.Connections.Add(connection); else Configuration.Connections[index] = connection;
-        ConfigurationLoaderValidationAndPersist();
+        var candidate = JsonSerializer.Deserialize<HostConfiguration>(JsonSerializer.Serialize(Configuration)) ?? throw new InvalidOperationException("Could not copy configuration.");
+        var index = candidate.Connections.FindIndex(x => x.Id == connection.Id);
+        if (index < 0) candidate.Connections.Add(connection); else candidate.Connections[index] = connection;
+        ConfigurationLoader.Validate(candidate);
+        if (tokenPath is not null) await WriteProtectedTokenFileAsync(tokenPath, token.GetString()!, ct);
+        lock (_configurationGate)
+        {
+            Configuration.Connections = candidate.Connections;
+            ConfigurationLoaderValidationAndPersist();
+        }
     }
 
     private static string RequiredConnectionString(JsonElement element, string name) => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
@@ -360,6 +440,14 @@ public sealed class HostRuntime : IAsyncDisposable
         foreach (var supervisor in _supervisors.Values) await supervisor.DisposeAsync();
         if (_management is not null) await _management.DisposeAsync();
         await Task.WhenAll(_eventPump, _metricsPump);
+        foreach (var publisher in _accountEventPublishers.Values)
+        {
+            if (publisher is IAsyncDisposable asyncDisposable) await asyncDisposable.DisposeAsync();
+            else if (publisher is IDisposable disposable) disposable.Dispose();
+        }
+        await Log.DrainAsync();
+        Log.Dispose();
+        AccountStore.Dispose();
         _lifetime.Dispose();
     }
 }

@@ -18,8 +18,8 @@ public sealed partial class LogRedactor : ILogRedactor
     {
         if (string.IsNullOrEmpty(value)) return string.Empty;
         if (value.Length > 32768) value = value[..32768] + "[truncated]";
-        value = SensitivePair().Replace(value, "$1$2[redacted]");
         value = Bearer().Replace(value, "Bearer [redacted]");
+        value = SensitivePair().Replace(value, "$1$2[redacted]");
         return Url().Replace(value, match => RedactUrl(match.Groups[1].Value));
     }
 

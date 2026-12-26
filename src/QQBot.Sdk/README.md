@@ -15,6 +15,7 @@
 ```csharp
 using System.Text.Json;
 using QQBot.Sdk;
+using QQBot.Sdk.Models;
 
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 using var bot = new OneBotApiClient(http, new Uri("http://127.0.0.1:5700/"), "access-token");
@@ -55,6 +56,7 @@ OneBot 11 的 HTTP 规范**没有定义 `wording` 字段**；SDK 仅在实现提
 ```csharp
 using System.Text.Json;
 using QQBot.Sdk;
+using QQBot.Sdk.Models;
 
 await using var ws = new OneBotWebSocketClient(new OneBotWebSocketOptions
 {

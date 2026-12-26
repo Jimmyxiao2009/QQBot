@@ -3,7 +3,8 @@ using System.Threading.Channels;
 using QQBot.Core.Events;
 using QQBot.Core.Identity;
 using QQBot.Core.Models;
-using QQBot.Host.Events;
+using QQBot.Core.Protocol;
+using QQBot.Core.Storage;
 using QQBot.OneBot.Events;
 using QQBot.OneBot.Messages;
 using QQBot.Transport;
@@ -17,6 +18,8 @@ namespace QQBot.Host.OneBot;
 public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPublisher, IAsyncDisposable
 {
     private const int DefaultDeduplicationWindow = 4096;
+    private const int MaxProjectionRetries = 2;
+    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(5);
     private readonly IQQProtocol _protocol;
     private readonly AccountId _accountId;
     private readonly QQBotOneBotApiHandler _api;
@@ -25,12 +28,16 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
     private readonly object _sync = new();
     private readonly LinkedList<string> _knownOrder = new();
     private readonly HashSet<string> _known = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _retryAttempts = new(StringComparer.Ordinal);
     private readonly int _deduplicationWindow;
     private readonly Action<Exception> _onError;
     private readonly CancellationTokenSource _lifetime = new();
     private int _pumpStarted;
     private int _disposed;
     private Task _pump = Task.CompletedTask;
+    private Task _heartbeatPump = Task.CompletedTask;
+    private long _selfId;
+    private int _lastOnline = -1;
 
     public OneBotEventProjector(IQQProtocol protocol, AccountId accountId, MessageIdStore messageIds,
         SafeResourceLoader resources, int capacity = 1024, int deduplicationWindow = DefaultDeduplicationWindow)
@@ -41,7 +48,8 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
     public OneBotEventProjector(IQQProtocol protocol, AccountId accountId, MessageIdStore messageIds,
         SafeResourceLoader resources, int capacity, int deduplicationWindow, Action<Exception>? onError)
     {
-        _protocol = protocol ?? throw new ArgumentNullException(nameof(protocol));
+        ArgumentNullException.ThrowIfNull(protocol);
+        _protocol = protocol;
         _accountId = accountId ?? throw new ArgumentNullException(nameof(accountId));
         if (protocol.AccountId != accountId)
             throw new ArgumentException("The protocol instance belongs to a different account.", nameof(protocol));
@@ -52,23 +60,30 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
         _onError = onError ?? (_ => { });
         _ingress = Channel.CreateBounded<BotEvent>(new BoundedChannelOptions(capacity)
         {
-            SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait,
             AllowSynchronousContinuations = false
         });
         _outbox = Channel.CreateBounded<JsonElement>(new BoundedChannelOptions(capacity)
         {
-            SingleReader = false, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = false, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait,
             AllowSynchronousContinuations = false
         });
+        _heartbeatPump = PumpHeartbeatAsync(_lifetime.Token);
     }
 
     public ChannelReader<JsonElement> Events => _outbox.Reader;
     public long DroppedIngress => _droppedIngress;
     public long DroppedOutbox => _droppedOutbox;
     public long ProjectionErrors => _projectionErrors;
+    public long RetriedEvents => _retriedEvents;
+    public long RetryDrops => _retryDrops;
+    public long RetryEnqueueDrops => _retryEnqueueDrops;
     private long _droppedIngress;
     private long _droppedOutbox;
     private long _projectionErrors;
+    private long _retriedEvents;
+    private long _retryDrops;
+    private long _retryEnqueueDrops;
 
     /// <summary>Nonblocking ingress for supervisor callbacks; duplicates and overflow are discarded.</summary>
     public bool TryPublish(BotEvent botEvent)
@@ -78,21 +93,12 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
         if (botEvent.AccountId != _accountId || botEvent.DeliveryKind != DeliveryKind.Realtime) return false;
         if (!_ingress.Writer.TryWrite(botEvent))
         {
+            if (!_ingress.Reader.TryRead(out _)) return false;
             Interlocked.Increment(ref _droppedIngress);
-            return false;
+            if (!_ingress.Writer.TryWrite(botEvent)) return false;
         }
         EnsurePump();
         return true;
-    }
-
-    /// <summary>Convenience for HostRuntime's BotEventHostEvent stream. No account fallback exists.</summary>
-    public bool TryPublish(HostEvent hostEvent) => hostEvent is BotEventHostEvent { Event: { } botEvent } && TryPublish(botEvent);
-
-    public Task RunAsync(ChannelReader<HostEvent> source, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        if (Interlocked.Exchange(ref _pumpStarted, 1) != 0) throw new InvalidOperationException("The projector pump is already running.");
-        return _pump = PumpHostAsync(source, cancellationToken);
     }
 
     private void EnsurePump()
@@ -112,45 +118,130 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
         catch (InvalidOperationException) when (cancellationToken.IsCancellationRequested) { }
     }
 
-    private async Task PumpHostAsync(ChannelReader<HostEvent> source, CancellationToken cancellationToken)
-    {
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        try
-        {
-            await foreach (var hostEvent in source.ReadAllAsync(linked.Token).ConfigureAwait(false))
-                if (hostEvent is BotEventHostEvent { Event: { } botEvent })
-                    await ProjectAndPublishAsync(botEvent, linked.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (linked.IsCancellationRequested) { }
-    }
-
     private async Task ProjectAndPublishAsync(BotEvent botEvent, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (botEvent.AccountId != _accountId || botEvent.DeliveryKind != DeliveryKind.Realtime) return;
-        if (!TryRemember(botEvent.EventKey)) return;
+        var identity = botEvent.GetType().Name + ":" + botEvent.EventKey;
+        if (!TryRemember(identity)) return;
         try
         {
             var projected = await ProjectAsync(botEvent, cancellationToken).ConfigureAwait(false);
-            if (projected is null) { Forget(botEvent.EventKey); return; }
+            if (projected is null) { Forget(identity); ClearRetry(identity); return; }
             var payload = OneBotEventSerializer.Serialize(projected);
-            if (!_outbox.Writer.TryWrite(payload))
-            {
-                _outbox.Reader.TryRead(out _);
-                Interlocked.Increment(ref _droppedOutbox);
-                _outbox.Writer.TryWrite(payload);
-            }
+            TryPublishOutbox(payload);
+            ClearRetry(identity);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
         {
-            // Isolate every event, including malformed messages/storage failures. Keep the
-            // identity remembered so transport redelivery cannot create an infinite retry.
             Interlocked.Increment(ref _projectionErrors);
-            try { _onError(exception); }
-            catch (Exception callbackError) { Interlocked.Increment(ref _projectionErrors); _ = callbackError; }
+            if (TryAcquireRetry(identity, exception))
+            {
+                Forget(identity);
+                Interlocked.Increment(ref _retriedEvents);
+                if (_ingress.Writer.TryWrite(botEvent))
+                {
+                    ReportError(exception);
+                    return;
+                }
+                Interlocked.Increment(ref _retryEnqueueDrops);
+                TryRemember(identity);
+            }
+            if (IsTransient(exception)) Interlocked.Increment(ref _retryDrops);
+            ClearRetry(identity);
+            ReportError(exception);
         }
     }
+
+    private void ReportError(Exception exception)
+    {
+        try { _onError(exception); }
+        catch (Exception) { Interlocked.Increment(ref _projectionErrors); }
+    }
+
+    private async Task PumpHeartbeatAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(HeartbeatInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (Volatile.Read(ref _selfId) == 0)
+                {
+                    if (_protocol.State != QQBot.Core.State.AccountState.Online) continue;
+                    try
+                    {
+                        var login = await _api.GetLoginInfoAsync(cancellationToken).ConfigureAwait(false);
+                        if (login is null || !login.Value.TryGetProperty("user_id", out var userId) ||
+                            !userId.TryGetInt64(out var id) || id <= 0) continue;
+                        Interlocked.Exchange(ref _selfId, id);
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException)
+                    {
+                        ReportError(exception);
+                        continue;
+                    }
+                }
+                var online = _protocol.State == QQBot.Core.State.AccountState.Online;
+                var onlineFlag = online ? 1 : 0;
+                if (Interlocked.Exchange(ref _lastOnline, onlineFlag) != onlineFlag)
+                {
+                    TryPublishOutbox(OneBotEventSerializer.Serialize(new OneBotMetaEvent
+                    {
+                        SelfId = Interlocked.Read(ref _selfId), Time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                        PostType = "meta_event", MetaEventType = "lifecycle", SubType = online ? "connect" : "disconnect"
+                    }));
+                }
+                var heartbeat = new OneBotMetaEvent
+                {
+                    SelfId = Interlocked.Read(ref _selfId), Time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    PostType = "meta_event", MetaEventType = "heartbeat", Online = online, Good = online,
+                    Interval = (long)HeartbeatInterval.TotalMilliseconds
+                };
+                TryPublishOutbox(OneBotEventSerializer.Serialize(heartbeat));
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+    }
+
+    private void TryPublishOutbox(JsonElement payload)
+    {
+        if (_outbox.Writer.TryWrite(payload)) return;
+        _outbox.Reader.TryRead(out _);
+        Interlocked.Increment(ref _droppedOutbox);
+        _outbox.Writer.TryWrite(payload);
+    }
+
+    private bool TryAcquireRetry(string identity, Exception exception)
+    {
+        if (!IsTransient(exception)) return false;
+        lock (_sync)
+        {
+            if (!_retryAttempts.ContainsKey(identity) && _retryAttempts.Count >= _deduplicationWindow) return false;
+            var attempts = _retryAttempts.GetValueOrDefault(identity);
+            if (attempts >= MaxProjectionRetries) return false;
+            _retryAttempts[identity] = attempts + 1;
+            return true;
+        }
+    }
+
+    private void ClearRetry(string identity)
+    {
+        lock (_sync) _retryAttempts.Remove(identity);
+    }
+
+    private static bool IsTransient(Exception exception) => exception switch
+    {
+        MessageIdStoreDatabaseException => true,
+        HttpRequestException => true,
+        IOException => true,
+        TimeoutException => true,
+        OperationCanceledException => true,
+        System.Net.Sockets.SocketException => true,
+        OneBotOperationException { Retcode: OneBotRetCodes.OperationFailed } => true,
+        _ => false
+    };
 
     private async Task<OneBotEvent?> ProjectAsync(BotEvent botEvent, CancellationToken cancellationToken)
     {
@@ -198,7 +289,7 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
             SelfId = LoginNumber(profile.Uin), Time = notice.OccurredAt.ToUnixTimeSeconds(), PostType = "request",
             RequestType = "friend", SubType = null, UserId = LoginNumber(request.Uin), Comment = request.Message,
             Flag = request.RequestId,
-            QuickOperations = new OneBotQuickOperations { Approve = true, Remark = request.Uin }
+            QuickOperations = new OneBotQuickOperations { Approve = true }
         };
     }
 
@@ -239,6 +330,7 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
         _ingress.Writer.TryComplete();
         _outbox.Writer.TryComplete();
         await _pump.ConfigureAwait(false);
+        await _heartbeatPump.ConfigureAwait(false);
         _lifetime.Dispose();
     }
 }

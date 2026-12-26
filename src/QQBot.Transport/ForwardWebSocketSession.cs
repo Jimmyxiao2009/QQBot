@@ -83,7 +83,9 @@ internal sealed class ForwardWebSocketSession
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("action", out var action) || action.ValueKind != JsonValueKind.String)
             {
-                await _queue.Writer.WriteAsync(OneBotWire.Serialize(OneBotWire.Invalid("action must be a string")), cancellationToken).ConfigureAwait(false);
+                var malformedEcho = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("echo", out var malformedValue)
+                    ? malformedValue.Clone() : (JsonElement?)null;
+                await _queue.Writer.WriteAsync(OneBotWire.Serialize(OneBotWire.Invalid("action must be a string", malformedEcho)), cancellationToken).ConfigureAwait(false);
                 continue;
             }
             if (!_allowApi) continue;
@@ -140,7 +142,10 @@ internal sealed class ForwardWebSocketSession
     private async Task SendQueueAsync(CancellationToken cancellationToken)
     {
         await foreach (var payload in _queue.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+        {
             await _socket.SendAsync(payload, WebSocketMessageType.Text, true, cancellationToken).ConfigureAwait(false);
+            Interlocked.Exchange(ref _lastActivityTicks, DateTimeOffset.UtcNow.UtcTicks);
+        }
     }
 
     private async Task IdleGuardAsync(CancellationToken cancellationToken)

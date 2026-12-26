@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Channels;
 using QQBot.Host.Configuration;
 using QQBot.Host.Metrics;
 
@@ -48,7 +49,7 @@ public sealed class LocalManagementServer : IAsyncDisposable
             var path = endpoint.Scheme == "unix" ? Uri.UnescapeDataString(endpoint.AbsolutePath) : Path.Combine(Path.GetTempPath(), endpoint.Host + ".sock");
             _socketPath = path;
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (File.Exists(path))
+            if (!OperatingSystem.IsWindows() && File.Exists(path))
             {
                 var mode = File.GetUnixFileMode(path);
                 if ((mode & ~(UnixFileMode.UserRead | UnixFileMode.UserWrite)) != 0)
@@ -79,7 +80,7 @@ public sealed class LocalManagementServer : IAsyncDisposable
         _unix?.Dispose();
         if (_acceptLoop is not null) await _acceptLoop;
         await Task.WhenAll(_connections.Keys.ToArray());
-        if (_socketPath is not null && File.Exists(_socketPath))
+        if (!OperatingSystem.IsWindows() && _socketPath is not null && File.Exists(_socketPath))
         {
             var mode = File.GetUnixFileMode(_socketPath);
             if ((mode & ~(UnixFileMode.UserRead | UnixFileMode.UserWrite)) == 0) File.Delete(_socketPath);
@@ -120,7 +121,7 @@ public sealed class LocalManagementServer : IAsyncDisposable
             idle.CancelAfter(TimeSpan.FromSeconds(_configuration.IdleTimeoutSeconds));
             var ct = idle.Token;
             var authenticated = false;
-            var session = new ClientSession(socket);
+            var session = new ClientSession(socket, serverToken);
             _clientsBySocket[socket] = session;
             var buffer = new byte[4096];
             var pending = new MemoryStream();
@@ -132,13 +133,10 @@ public sealed class LocalManagementServer : IAsyncDisposable
                     if (read == 0) break;
                     idle.CancelAfter(TimeSpan.FromSeconds(_configuration.IdleTimeoutSeconds));
                     pending.Write(buffer, 0, read);
-                    if (pending.Length > _configuration.MaxFrameBytes) throw new InvalidDataException("Frame exceeds maximum size.");
                     while (true)
                     {
                         var bytes = pending.GetBuffer();
-                        var newline = Array.IndexOf(bytes, (byte)'\n', (int)pending.Position - read < 0 ? 0 : (int)pending.Position - read);
-                        // Search the entire buffer; frames can start before the latest read.
-                        newline = Array.IndexOf(bytes, (byte)'\n', 0, (int)pending.Length);
+                        var newline = Array.IndexOf(bytes, (byte)'\n', 0, (int)pending.Length);
                         if (newline < 0) break;
                         var frame = bytes.AsSpan(0, newline).ToArray();
                         var consumed = newline + 1;
@@ -147,14 +145,15 @@ public sealed class LocalManagementServer : IAsyncDisposable
                         pending.SetLength(remaining); pending.Position = remaining;
                         if (frame.Length > _configuration.MaxFrameBytes) throw new InvalidDataException("Frame exceeds maximum size.");
                         var (response, nowAuthenticated) = await ProcessFrameAsync(frame, authenticated, ct);
-                        if (!authenticated && response.TryGetValue("ok", out var ok) && ok is false) return;
+                        var closeAfterResponse = !authenticated && response.TryGetValue("ok", out var ok) && ok is false;
                         authenticated = nowAuthenticated;
                         session.Authenticated = authenticated;
                         var serialized = JsonSerializer.SerializeToUtf8Bytes(response);
                         if (serialized.Length > _configuration.MaxFrameBytes) serialized = JsonSerializer.SerializeToUtf8Bytes(new { id = (string?)null, ok = false, error = new { code = "response_too_large", message = "Response exceeds frame limit." } });
                         await session.SendAsync(serialized, ct);
+                        if (closeAfterResponse) return;
                     }
-                    read = 0;
+                    if (pending.Length > _configuration.MaxFrameBytes) throw new InvalidDataException("Incomplete frame exceeds maximum size.");
                 }
             }
             catch (OperationCanceledException) { }
@@ -163,11 +162,15 @@ public sealed class LocalManagementServer : IAsyncDisposable
                 try
                 {
                     var error = JsonSerializer.SerializeToUtf8Bytes(new { id = (string?)null, ok = false, error = new { code = "invalid_frame", message = ex.Message } });
-                    await socket.SendAsync(Frame(error), SocketFlags.None, CancellationToken.None);
+                    await session.SendAsync(error, CancellationToken.None);
                 }
                 catch (SocketException) { }
             }
-            finally { _clientsBySocket.TryRemove(socket, out _); }
+            finally
+            {
+                _clientsBySocket.TryRemove(socket, out _);
+                await session.StopAsync();
+            }
         }
     }
 
@@ -175,8 +178,8 @@ public sealed class LocalManagementServer : IAsyncDisposable
     {
         _metrics.ManagementRequest();
         JsonElement request;
-        try { request = JsonDocument.Parse(frame).RootElement; }
-        catch (JsonException) { return (Error(null, "invalid_json", "Frame is not valid JSON."), authenticated); }
+        using var document = JsonDocument.Parse(frame);
+        request = document.RootElement;
         if (request.ValueKind != JsonValueKind.Object) return (Error(null, "invalid_request", "Request must be a JSON object."), authenticated);
         var id = request.TryGetProperty("id", out var idElement) ? idElement.ValueKind == JsonValueKind.String ? idElement.GetString() : idElement.ToString() : null;
         if (!request.TryGetProperty("method", out var methodElement) || methodElement.ValueKind != JsonValueKind.String)
@@ -217,23 +220,62 @@ public sealed class LocalManagementServer : IAsyncDisposable
     public Task PublishNotificationAsync(string method, object parameters)
     {
         var frame = JsonSerializer.SerializeToUtf8Bytes(new { method, @params = parameters });
-        if (frame.Length > _configuration.MaxFrameBytes) return;
+        if (frame.Length > _configuration.MaxFrameBytes) return Task.CompletedTask;
         foreach (var session in _clientsBySocket.Values)
         {
-            if (session.Authenticated) _ = session.SendAsync(frame, CancellationToken.None);
+            if (session.Authenticated && !session.TryPost(frame)) session.Disconnect();
         }
         return Task.CompletedTask;
     }
 
-    private sealed class ClientSession(Socket socket)
+    private sealed class ClientSession
     {
-        private readonly SemaphoreSlim _write = new(1, 1);
+        private readonly Socket _socket;
+        private readonly CancellationToken _serverToken;
+        private readonly Channel<byte[]> _outbound = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(256)
+        {
+            FullMode = BoundedChannelFullMode.Wait, SingleReader = true, SingleWriter = false
+        });
+        private readonly Task _writer;
+        public ClientSession(Socket socket, CancellationToken serverToken)
+        {
+            _socket = socket;
+            _serverToken = serverToken;
+            _writer = Task.Run(WriteLoopAsync);
+        }
         public volatile bool Authenticated;
         public async Task SendAsync(byte[] frame, CancellationToken ct)
         {
-            await _write.WaitAsync(ct);
-            try { await socket.SendAsync(Frame(frame), SocketFlags.None, ct); }
-            finally { _write.Release(); }
+            await _outbound.Writer.WriteAsync(frame, ct);
+        }
+        public bool TryPost(byte[] frame) => _outbound.Writer.TryWrite(frame);
+        public void Disconnect() => _socket.Dispose();
+        public async Task StopAsync()
+        {
+            _outbound.Writer.TryComplete();
+            try { await _writer; } catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException) { }
+        }
+        private async Task WriteLoopAsync()
+        {
+            try
+            {
+                await foreach (var frame in _outbound.Reader.ReadAllAsync())
+                {
+                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_serverToken);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(5));
+                    var segment = Frame(frame);
+                    while (segment.Count > 0)
+                    {
+                        var sent = await _socket.SendAsync(segment, SocketFlags.None, timeout.Token);
+                        if (sent <= 0) throw new IOException("Management socket closed during send.");
+                        segment = new ArraySegment<byte>(segment.Array!, segment.Offset + sent, segment.Count - sent);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
+            {
+                _socket.Dispose();
+            }
         }
     }
 

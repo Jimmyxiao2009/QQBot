@@ -79,6 +79,7 @@ public static class OneBotRetCodes
     public const int UnsupportedApi = 1400;
     public const int ResourcePolicyRejected = 1501;
     public const int OperationFailed = 1500;
+    public const int SendOutcomeUnknown = 1502;
     public const int InternalError = 2000;
 }
 

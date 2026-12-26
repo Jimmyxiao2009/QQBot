@@ -24,7 +24,7 @@ public sealed class HostCommandHandler : IManagementCommandHandler
         {
             case "host.snapshot": return JsonSerializer.SerializeToElement(_runtime.Snapshot());
             case "host.diagnostics": return JsonSerializer.SerializeToElement(_runtime.Diagnostics());
-            case "accounts.list": return JsonSerializer.SerializeToElement(new { accounts = _runtime.Configuration.Accounts.Select(a => new { id = a.Id, displayName = a.DisplayName, enabled = a.Enabled, autoReconnect = a.AutoReconnect }) });
+            case "accounts.list": return JsonSerializer.SerializeToElement(new { accounts = _runtime.AccountConfigurations().Select(a => new { id = a.Id, displayName = a.DisplayName, enabled = a.Enabled, autoReconnect = a.AutoReconnect }) });
             case "accounts.add": return await AddAccountAsync(p, ct);
             case "accounts.remove": return await RemoveAccountAsync(p, ct);
             case "accounts.login":
@@ -36,7 +36,7 @@ public sealed class HostCommandHandler : IManagementCommandHandler
                     message = challenge.Message, qrCodePngBase64 = challenge.QrCodePng is null ? null : Convert.ToBase64String(challenge.QrCodePng)
                 });
             case "accounts.logout":
-                _runtime.Logout(RequiredString(p, "accountId"));
+                await _runtime.LogoutAsync(RequiredString(p, "accountId"), ct);
                 return JsonSerializer.SerializeToElement(new { stopped = true });
             case "accounts.reconnect":
                 await _runtime.ReconnectAsync(RequiredString(p, "accountId"), ct);
@@ -50,14 +50,14 @@ public sealed class HostCommandHandler : IManagementCommandHandler
                 await _runtime.StopConnectionAsync(RequiredString(p, "connectionId"), ct);
                 return JsonSerializer.SerializeToElement(new { stopped = true });
             case "logs.query":
-                var logs = _runtime.Log.Query(GetString(p, "source"), GetString(p, "level"), GetDateTime(p, "since"),
+                var logs = _runtime.Log.Query(GetString(p, "category") ?? GetString(p, "source"), GetString(p, "level"), GetDateTime(p, "since"),
                     p.TryGetProperty("limit", out var limit) && limit.ValueKind == JsonValueKind.Number ? limit.GetInt32() : 200,
                     GetString(p, "accountId"), GetString(p, "search"));
                 return JsonSerializer.SerializeToElement(new { entries = logs });
             case "config.validate":
                 ConfigurationLoader.Validate(_runtime.Configuration);
                 return JsonSerializer.SerializeToElement(new { valid = true, version = 1 });
-            case "config.export": return JsonSerializer.SerializeToElement(_runtime.Configuration);
+            case "config.export": return _runtime.ExportConfiguration();
             case "api.invoke": return await InvokeApiAsync(p, ct);
             default: throw new InvalidOperationException($"Unknown management method '{method}'.");
         }
@@ -68,17 +68,30 @@ public sealed class HostCommandHandler : IManagementCommandHandler
         var accountElement = p.TryGetProperty("account", out var nested) ? nested : p;
         var id = RequiredString(accountElement, "id");
         AccountId.Create(id);
-        if (_runtime.Configuration.Accounts.Any(x => x.Id == id)) throw new InvalidOperationException("Account already exists.");
+        if (_runtime.AccountConfigurations().Any(x => x.Id == id)) throw new InvalidOperationException("Account already exists.");
         var account = new AccountConfiguration { Id = id, DisplayName = GetString(accountElement, "displayName") ?? id };
-        if (accountElement.TryGetProperty("enabled", out var enabled) && enabled.ValueKind == JsonValueKind.Boolean) account.Enabled = enabled.GetBoolean();
-        _runtime.Configuration.Accounts.Add(account);
-        _runtime.ConfigurationLoaderValidationAndPersist();
-        if (accountElement.TryGetProperty("secret", out var secret) && secret.ValueKind == JsonValueKind.String)
-            await _runtime.Credentials.SetAsync(id, "login-session", secret.GetString()!, ct);
-        var credential = GetString(accountElement, "credential");
-        if (!string.IsNullOrEmpty(credential)) await _runtime.Credentials.SetAsync(id, "login-session", credential, ct);
-        await _runtime.AccountStore.UpsertAsync(new QQBot.Core.Models.AccountProfile(AccountId.Create(id), GetString(accountElement, "uin") ?? "", account.DisplayName), ct);
-        _runtime.AddSupervisor(account);
+        if (accountElement.TryGetProperty("enabled", out var enabled))
+        {
+            if (enabled.ValueKind != JsonValueKind.Boolean) throw new InvalidOperationException("account.enabled must be a boolean.");
+            account.Enabled = enabled.GetBoolean();
+        }
+        try
+        {
+            if (accountElement.TryGetProperty("secret", out var secret) && secret.ValueKind == JsonValueKind.String)
+                await _runtime.Credentials.SetAsync(id, "login-session", secret.GetString()!, ct);
+            var credential = GetString(accountElement, "credential");
+            if (!string.IsNullOrEmpty(credential)) await _runtime.Credentials.SetAsync(id, "login-session", credential, ct);
+            await _runtime.AccountStore.UpsertAsync(new QQBot.Core.Models.AccountProfile(AccountId.Create(id), GetString(accountElement, "uin") ?? "", account.DisplayName), ct);
+            _runtime.MutateConfiguration(() => _runtime.Configuration.Accounts.Add(account));
+            _runtime.AddSupervisor(account);
+        }
+        catch
+        {
+            _runtime.MutateConfiguration(() => _runtime.Configuration.Accounts.RemoveAll(x => x.Id == id));
+            await _runtime.AccountStore.DeleteAsync(AccountId.Create(id), CancellationToken.None);
+            await _runtime.Credentials.DeleteAsync(id, "login-session", CancellationToken.None);
+            throw;
+        }
         return JsonSerializer.SerializeToElement(new { id, created = true });
     }
 
@@ -86,9 +99,12 @@ public sealed class HostCommandHandler : IManagementCommandHandler
     {
         var id = RequiredString(p, "accountId");
         await _runtime.RemoveSupervisorAsync(id);
-        _runtime.Configuration.Accounts.RemoveAll(x => x.Id == id);
-        _runtime.Configuration.Connections.RemoveAll(x => x.AccountId == id);
-        _runtime.ConfigurationLoaderValidationAndPersist();
+        _runtime.MutateConfiguration(() =>
+        {
+            _runtime.Configuration.Accounts.RemoveAll(x => x.Id == id);
+            _runtime.Configuration.Connections.RemoveAll(x => x.AccountId == id);
+        });
+        await _runtime.AccountStore.DeleteAsync(AccountId.Create(id), ct);
         await _runtime.Credentials.DeleteAsync(id, "login-session", ct);
         return JsonSerializer.SerializeToElement(new { removed = true });
     }

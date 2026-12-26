@@ -115,6 +115,7 @@ jobs:
           platform=linux/amd64
           if [[ "${{ matrix.rid }}" == linux-arm64 ]]; then platform=linux/arm64; fi
           docker build --platform "$platform" --build-arg QQBOT_ARTIFACT_DIR="artifacts/stage/qqbot-headless-${{ matrix.rid }}" -t "qqbot:test-${{ matrix.rid }}" .
+          docker run --rm --platform "$platform" "qqbot:test-${{ matrix.rid }}" version
           docker save "qqbot:test-${{ matrix.rid }}" -o "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar"
       - name: Upload artifacts
         if: always()

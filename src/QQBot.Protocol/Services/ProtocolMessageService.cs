@@ -16,19 +16,6 @@ using QQBot.Protocol.Wire;
 namespace QQBot.Protocol.Services;
 
 /// <summary>
-/// PbSendMsg was acknowledged, but its server identity echo did not arrive before the bounded wait.
-/// The message may have been sent; callers must reconcile and must not blind-retry it.
-/// </summary>
-public sealed class ProtocolMessageSendOutcomeUnknownException : InvalidOperationException
-{
-    public ProtocolMessageSendOutcomeUnknownException(MessageReceipt provisionalReceipt, Exception? inner = null)
-        : base("QQ accepted PbSendMsg, but no matching realtime echo arrived. The message may have been sent; do not automatically resend.", inner)
-        => ProvisionalReceipt = provisionalReceipt;
-
-    public MessageReceipt ProvisionalReceipt { get; }
-}
-
-/// <summary>
 /// Account-scoped classic QQ messaging facade. Requests are sent exactly once; reconnects and
 /// application-level retries belong to the transport/account supervisor, never to this class.
 /// </summary>

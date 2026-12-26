@@ -1,6 +1,8 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using QQBot.OneBot;
 
 namespace QQBot.Transport;
@@ -48,6 +50,11 @@ public sealed class OneBotHttpServer : IAsyncDisposable
         if (_events is not null) app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
         app.Use(async (context, next) =>
         {
+            if (!RequestOriginGuard.IsAllowed(context, _configuration.Endpoint))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
             var supplied = AccessTokenAuthentication.Extract(context);
             if (!_authentication.IsAuthorized(supplied))
             {
@@ -75,26 +82,34 @@ public sealed class OneBotHttpServer : IAsyncDisposable
     {
             if (_eventHub is not null && context.WebSockets.IsWebSocketRequest)
         {
-            if (Volatile.Read(ref _clientCount) >= (_webSocketConfiguration?.MaxClients ?? 128))
+            while (true)
             {
-                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                return;
+                var count = Volatile.Read(ref _clientCount);
+                if (count >= (_webSocketConfiguration?.MaxClients ?? 128))
+                {
+                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                    return;
+                }
+                if (Interlocked.CompareExchange(ref _clientCount, count + 1, count) == count) break;
             }
-            WebSocket socket;
-            try { socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false); }
-            catch { throw; }
-            Interlocked.Increment(ref _clientCount);
+            WebSocket? socket = null;
+            ChannelEventSource? subscription = null;
             try
             {
-                var subscription = new ChannelEventSource(_eventHub.Subscribe());
+                socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
+                subscription = new ChannelEventSource(_eventHub.Subscribe());
                 var path = context.Request.Path.Value?.TrimEnd('/');
                 await new ForwardWebSocketSession(socket, _webSocketConfiguration ?? new WebSocketListenerConfiguration(), _handler, subscription,
                     allowEvents: !string.Equals(path, "/api", StringComparison.OrdinalIgnoreCase),
                     allowApi: !string.Equals(path, "/event", StringComparison.OrdinalIgnoreCase))
                     .RunAsync(context.RequestAborted).ConfigureAwait(false);
-                _eventHub.Unsubscribe(subscription.Events);
             }
-            finally { socket.Dispose(); Interlocked.Decrement(ref _clientCount); }
+            finally
+            {
+                socket?.Dispose();
+                if (subscription is not null) _eventHub.Unsubscribe(subscription.Events);
+                Interlocked.Decrement(ref _clientCount);
+            }
             return;
         }
 
@@ -113,10 +128,10 @@ public sealed class OneBotHttpServer : IAsyncDisposable
 
     private async Task HandlePostAsync(HttpContext context)
     {
-        if (!MediaTypeIsJson(context.Request.ContentType))
+        if (!MediaTypeIsJson(context.Request.ContentType) && !context.Request.HasFormContentType)
         {
             context.Response.StatusCode = StatusCodes.Status406NotAcceptable;
-            await WriteAsync(context, OneBotResponse.Fail(1400, "Content-Type must be application/json"), context.RequestAborted).ConfigureAwait(false);
+            await WriteAsync(context, OneBotResponse.Fail(1400, "Content-Type must be application/json or application/x-www-form-urlencoded."), context.RequestAborted).ConfigureAwait(false);
             return;
         }
         OneBotRequest request;
@@ -135,9 +150,9 @@ public sealed class OneBotHttpServer : IAsyncDisposable
             else parameters = BuildParameters(context.Request.Query, await ReadFormAsync(context));
             request = new OneBotRequest { Action = action, Params = parameters, Echo = echo, CancellationToken = context.RequestAborted };
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or InvalidDataException)
         {
-            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            context.Response.StatusCode = ex is InvalidDataException ? StatusCodes.Status413PayloadTooLarge : StatusCodes.Status400BadRequest;
             await WriteAsync(context, OneBotResponse.Fail(1400, ex.Message), context.RequestAborted).ConfigureAwait(false);
             return;
         }
@@ -149,7 +164,21 @@ public sealed class OneBotHttpServer : IAsyncDisposable
 
     private static async Task<IFormCollection> ReadFormAsync(HttpContext context)
     {
-        if (context.Request.HasFormContentType) return await context.Request.ReadFormAsync().ConfigureAwait(false);
+        if (context.Request.HasFormContentType)
+        {
+            using var buffer = new MemoryStream();
+            var chunk = new byte[8192];
+            int count;
+            while ((count = await context.Request.Body.ReadAsync(chunk, context.RequestAborted).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + count > 1024 * 1024) throw new InvalidDataException("Form body exceeds 1 MiB.");
+                buffer.Write(chunk, 0, count);
+            }
+            var parsed = QueryHelpers.ParseQuery(Encoding.UTF8.GetString(buffer.ToArray()));
+            foreach (var item in parsed)
+                if (item.Value.Count != 1) throw new JsonException($"Form parameter '{item.Key}' must occur exactly once.");
+            return new FormCollection(parsed);
+        }
         return new FormCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>());
     }
 

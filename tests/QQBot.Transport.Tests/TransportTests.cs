@@ -71,6 +71,46 @@ public sealed class TransportTests
     }
 
     [Fact]
+    public async Task CrossSiteOriginAndRebindingHostAreRejected()
+    {
+        await using var server = new OneBotHttpServer(new HttpListenerConfiguration
+        {
+            Listen = $"http://127.0.0.1:{FreePort()}"
+        }, new RecordingHandler());
+        await server.StartAsync();
+        using var client = new HttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, server.BaseAddress + "/get_status");
+        request.Headers.Host = "attacker.example";
+        request.Headers.Origin = "http://attacker.example";
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var crossSiteRequest = new HttpRequestMessage(HttpMethod.Get, server.BaseAddress + "/get_status");
+        crossSiteRequest.Headers.Add("Sec-Fetch-Site", "cross-site");
+        using var crossSiteResponse = await client.SendAsync(crossSiteRequest);
+        Assert.Equal(HttpStatusCode.Forbidden, crossSiteResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task HttpPostAcceptsUrlEncodedFormParameters()
+    {
+        await using var server = new OneBotHttpServer(new HttpListenerConfiguration
+        {
+            Listen = $"http://127.0.0.1:{FreePort()}"
+        }, new RecordingHandler());
+        await server.StartAsync();
+        using var client = new HttpClient();
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["user_id"] = "123", ["message"] = "[CQ:face,id=1]", ["auto_escape"] = "false"
+        });
+        using var response = await client.PostAsync(server.BaseAddress + "send_private_msg", content);
+        response.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("hello", document.RootElement.GetProperty("data").GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task HttpPostAcceptsUrlEncodedParametersAndOmitsToken()
     {
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration

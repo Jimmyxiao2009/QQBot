@@ -11,4 +11,5 @@ public interface IOneBotConnection
     Task StopAsync(CancellationToken cancellationToken = default);
     string State { get; }
     string? LastError => null;
+    event EventHandler? StateChanged { add { } remove { } }
 }

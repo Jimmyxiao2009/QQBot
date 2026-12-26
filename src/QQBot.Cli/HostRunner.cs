@@ -55,6 +55,8 @@ public static class HostRunner
         {
             Console.CancelKeyPress -= cancel;
             await stopping.CancelAsync();
+            try { await composition.StopAsync().WaitAsync(TimeSpan.FromSeconds(15)); }
+            catch (TimeoutException) { runtime.Log.Write("warn", "host", "Background queue drain timed out; cancelling remaining work."); }
             await runtime.StopAsync();
             try { await logPump; } catch (OperationCanceledException) { }
         }
@@ -64,8 +66,9 @@ public static class HostRunner
     {
         try
         {
-            await foreach (var entry in runtime.Log.ChannelReader.ReadAllAsync(cancellationToken))
-                output.Log(new HostRuntimeLog(entry.TimestampUtc, entry.Level, entry.Category, entry.Message));
+            await foreach (var hostEvent in runtime.Events.ReadAllAsync(cancellationToken))
+                if (hostEvent is LogHostEvent entry)
+                    output.Log(new HostRuntimeLog(entry.Entry.TimestampUtc, entry.Entry.Level, entry.Entry.Category, entry.Entry.Message));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }

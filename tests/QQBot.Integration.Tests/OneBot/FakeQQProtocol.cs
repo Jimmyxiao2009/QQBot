@@ -29,6 +29,7 @@ internal sealed class FakeQQProtocol : IQQProtocol
     public int GroupManagementCalls { get; private set; }
     public Exception? FriendsError { get; set; }
     public Exception? GroupManagementError { get; set; }
+    public Exception? SendError { get; set; }
     public Func<CancellationToken, Task>? AccountHook { get; set; }
     private long _sequence = 100;
 
@@ -96,6 +97,7 @@ internal sealed class FakeQQProtocol : IQQProtocol
     public Task<MessageReceipt> SendMessageAsync(ChatId chatId, IReadOnlyList<MessageSegment> segments, CancellationToken cancellationToken = default)
     {
         Sent.Add((chatId, segments));
+        if (SendError is { } sendError) throw sendError;
         var sequence = Interlocked.Increment(ref _sequence);
         var key = new ProtocolMessageKey(AccountId, chatId.Kind, chatId.PeerId, sequence, 77, 1_700_000_000);
         return Task.FromResult(new MessageReceipt(AccountId, chatId, sequence.ToString(System.Globalization.CultureInfo.InvariantCulture), DateTimeOffset.FromUnixTimeSeconds(1_700_000_001)) { ProtocolKey = key });

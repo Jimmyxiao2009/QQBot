@@ -57,7 +57,7 @@ public sealed class DispatcherTests
     [Theory]
     [InlineData("send_private_msg", "{}")]
     [InlineData("send_private_msg", "{\"user_id\":0,\"message\":\"hi\"}")]
-    [InlineData("send_private_msg", "{\"user_id\":1,\"message\":\"hi\",\"auto_escape\":\"true\"}")]
+    [InlineData("send_private_msg", "{\"user_id\":1,\"message\":\"hi\",\"auto_escape\":\"yes\"}")]
     [InlineData("get_login_info", "{\"unknown\":1}")]
     [InlineData("set_group_kick", "{\"group_id\":2,\"user_id\":1,\"reject_add_request\":1}")]
     [InlineData("get_image", "{\"file\":\"http://127.0.0.1/a.png\"}")]

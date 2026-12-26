@@ -59,6 +59,11 @@ public static class Program
             output.Error(ex.Code.ToString(), ex.Message);
             return ex.ExitCode;
         }
+        catch (AggregateException ex)
+        {
+            output.Error("startup_failed", string.Join("; ", ex.Flatten().InnerExceptions.Select(error => error.Message)));
+            return ExitCodes.Failure;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or SocketException)
         {
             output.Error("runtime_error", ex.Message);

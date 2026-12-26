@@ -90,6 +90,7 @@ public sealed class ManagementClientTests
     {
         Assert.Throws<ConfigurationCliException>(() => ManagementEndpoint.Parse("tcp:0.0.0.0:3000"));
         Assert.Throws<ConfigurationCliException>(() => ManagementEndpoint.Parse("unix:relative.sock"));
+        Assert.Equal(IPAddress.IPv6Loopback, ManagementEndpoint.Parse("tcp:[::1]:3000").TcpAddress);
     }
 
     private static async Task ServeAsync(TcpListener listener, Func<NetworkStream, Task> handler)

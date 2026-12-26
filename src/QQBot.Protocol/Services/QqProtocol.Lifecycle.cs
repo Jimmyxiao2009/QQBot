@@ -19,9 +19,10 @@ public sealed partial class QqProtocol
             if (_stopRequested) throw new InvalidOperationException("A stopped protocol instance cannot be restarted.");
             if (State is AccountState.Online or AccountState.Connecting or AccountState.LoggingIn)
                 return;
+            await PrepareAttemptAsync().ConfigureAwait(false);
             if (_transport is not null) await DisposeTransportAsync().ConfigureAwait(false);
             await _crypto.EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-            StateMachine.TryTransition(AccountState.Connecting);
+            Transition(AccountState.Connecting);
             ISsoTransport transport = _transportFactory();
             _transport = transport;
             transport.PushReceived += OnPushReceived;
@@ -75,7 +76,10 @@ public sealed partial class QqProtocol
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            if (!_stopRequested) StateMachine.TryTransition(AccountState.Offline);
+            lock (_sync)
+            {
+                if (!_stopRequested && _terminalFailure is null) StateMachine.TryTransition(AccountState.Offline);
+            }
             throw;
         }
         catch (Exception exception)
@@ -86,10 +90,10 @@ public sealed partial class QqProtocol
                 var store = new SecureTicketStore(_credentials, _accountId);
                 try { await store.DeleteAsync(CancellationToken.None).ConfigureAwait(false); } catch { }
                 lock (_sync) _terminalFailure = projected;
-                if (projected is SessionExpiredException) StateMachine.TryTransition(AccountState.SessionExpired);
-                else StateMachine.TryTransition(AccountState.SessionExpired);
+                StateMachine.TryTransition(AccountState.SessionExpired);
             }
             else Fail(projected);
+            await DisposeTransportAsync().ConfigureAwait(false);
             throw projected;
         }
         finally { _lifecycleGate.Release(); }
@@ -101,8 +105,11 @@ public sealed partial class QqProtocol
             ? new QqKickedOfflineException(_accountId, expired.Reason)
             : new SessionExpiredException(_accountId, expired.Reason),
         QqKickedOfflineException kicked => kicked,
-        SsoRejectedException rejected => new SessionExpiredException(_accountId,
-            "QQ rejected the saved login. " + rejected.Command + " (" + rejected.Code + ")."),
+        // Only authentication commands invalidate saved tickets. Registration/rate-limit failures
+        // remain retryable transport errors and must not destroy a potentially valid session.
+        SsoRejectedException rejected when rejected.Command is "wtlogin.login" or "wtlogin.exchange_emp"
+            => new SessionExpiredException(_accountId,
+                "QQ rejected the saved authentication. " + rejected.Command + " (" + rejected.Code + ")."),
         _ => exception
     };
 

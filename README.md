@@ -48,13 +48,26 @@
 
 ```json
 {
-  "listen": "127.0.0.1",
-  "port": 5700,
-  "accessTokenEnv": "QQBOT_ACCESS_TOKEN"
+  "connections": [
+    {
+      "id": "onebot-main",
+      "accountId": "qq-test",
+      "kind": "onebot",
+      "enabled": true,
+      "oneBot": {
+        "forward": {
+          "enabled": true,
+          "listen": "http://127.0.0.1:5700",
+          "allowRemote": false,
+          "maxMessageBytes": 1048576
+        }
+      }
+    }
+  ]
 }
 ```
 
-此片段只说明字段语义；完整 schema 以 `qqbot config validate` 和 [部署文档](docs/DEPLOYMENT.md) 为准。标准 API 的不支持项返回 `retcode: 1400`，不会返回伪造成功或假消息 ID。
+这是实际配置结构的连接片段；完整示例见 [config.example.json](config.example.json)，并以 `qqbot config validate` 和 [部署文档](docs/DEPLOYMENT.md) 为准。标准 API 的不支持项返回 `retcode: 1400`，不会返回伪造成功或假消息 ID。
 
 ## 安全与限制
 
@@ -69,6 +82,7 @@
 - [架构](docs/ARCHITECTURE.md) · [构建](docs/BUILD.md) · [部署](docs/DEPLOYMENT.md)
 - [OneBot 支持矩阵](docs/ONEBOT-COMPATIBILITY.md) · [验收](docs/ACCEPTANCE.md)
 - [安全](SECURITY.md) · [交接](docs/HANDOFF.md) · [贡献](CONTRIBUTING.md)
+- [独立审查](docs/INDEPENDENT-REVIEW.md) · [审查处置](docs/REVIEW-RESOLUTION.md)
 - [上游协议审查](docs/QQWP-PROTOCOL-AUDIT.md) · [原生审查](docs/QQWP-NATIVE-AUDIT.md)
 
 ## 免责声明

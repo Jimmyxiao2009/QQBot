@@ -1,6 +1,6 @@
 # OneBot 11 compatibility
 
-Status: implementation and CI verification in progress. This matrix is completed from the official API catalog and actual dispatcher behavior; unsupported capabilities must fail explicitly with retcode 1400 rather than return fabricated data.
+Status: alpha source implementation complete; CI verification pending. This matrix is completed from the official API catalog and actual dispatcher behavior; unsupported capabilities must fail explicitly with retcode 1400 rather than return fabricated data.
 
 ## Common API baseline
 
@@ -23,6 +23,7 @@ The generated per-API source matrix is `docs/ONEBOT-API-MATRIX.md`. It distingui
 - Reverse WebSocket universal or API/event split targets with bounded reconnection.
 - HTTP POST event reporting with HMAC, timeout and quick-operation handling.
 - Access Token on every enabled externally reachable transport; loopback defaults.
+- Per-account heartbeat meta events every five seconds, using the real login `self_id` and current online state; standard `_async` uses a bounded single-worker queue. `_rate_limited` remains explicitly unsupported.
 
 All items above are **Not Verified** until integration tests execute.
 

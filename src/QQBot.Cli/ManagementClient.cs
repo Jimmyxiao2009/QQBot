@@ -71,6 +71,10 @@ public sealed class ManagementClient : IAsyncDisposable
             using var registration = timeout.Token.Register(() => completion.TrySetCanceled(timeout.Token));
             return await completion.Task.ConfigureAwait(false);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested)
         {
             throw new ManagementException($"Timed out waiting for management method '{method}'.");
@@ -177,9 +181,14 @@ public sealed class ManagementClient : IAsyncDisposable
         if (token.Length is < 32 or > 512) throw new AuthenticationException("Management token file has invalid contents.");
         if (!OperatingSystem.IsWindows())
         {
-            var mode = File.GetUnixFileMode(path);
-            if ((mode & ~(UnixFileMode.UserRead | UnixFileMode.UserWrite)) != 0)
-                throw new AuthenticationException("Management token file permissions must be owner read/write only.");
+            try
+            {
+                var mode = File.GetUnixFileMode(path);
+                if ((mode & ~(UnixFileMode.UserRead | UnixFileMode.UserWrite)) != 0)
+                    throw new AuthenticationException("Management token file permissions must be owner read/write only.");
+            }
+            catch (IOException ex) { throw new AuthenticationException($"Cannot inspect management token permissions: {ex.Message}"); }
+            catch (UnauthorizedAccessException ex) { throw new AuthenticationException($"Cannot access management token permissions: {ex.Message}"); }
         }
         return token;
     }

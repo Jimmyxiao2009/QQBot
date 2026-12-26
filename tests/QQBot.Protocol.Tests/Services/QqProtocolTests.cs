@@ -61,6 +61,37 @@ public sealed class QqProtocolTests
     }
 
     [Fact]
+    public async Task NewStartAttemptClearsTerminalFailureAfterSessionExpired()
+    {
+        var credentials = new FakeCredentials();
+        credentials.Values[SecureTicketStore.CredentialName] = "not-base64!";
+        await using var protocol = CreateProtocol(new FakeTransport(),
+            () => new FakeTransport(), credentials);
+
+        await Assert.ThrowsAsync<SessionExpiredException>(() => protocol.StartAsync(TestContext.Current.CancellationToken));
+        await protocol.StartAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(AccountState.AwaitingLogin, protocol.State);
+    }
+
+    [Fact]
+    public async Task ScanAfterSessionExpiredPassesStateMachineBeforeNetworkFailure()
+    {
+        var credentials = new FakeCredentials();
+        credentials.Values[SecureTicketStore.CredentialName] = "not-base64!";
+        var protocol = new QqProtocol(Account, new FakeCrypto(), () => new FakeTransport(),
+            new FakeAccounts(), credentials, new HttpClient(new ThrowingHandler()));
+        await using (protocol)
+        {
+            await Assert.ThrowsAsync<SessionExpiredException>(() => protocol.StartAsync(TestContext.Current.CancellationToken));
+
+            await Assert.ThrowsAsync<HttpRequestException>(() => protocol.BeginLoginAsync(TestContext.Current.CancellationToken));
+
+            Assert.Equal(AccountState.Faulted, protocol.State);
+        }
+    }
+
+    [Fact]
     public async Task HistoricalProjectionIsSilentAndRealtimeProtocolKeyIsDeduplicated()
     {
         await using var protocol = CreateProtocol(new FakeTransport());
@@ -113,8 +144,8 @@ public sealed class QqProtocolTests
 
         Assert.Equal(AccountState.Stopped, protocol.State);
         await protocol.Events.Completion.WaitAsync(TimeSpan.FromSeconds(2));
-        await Assert.ThrowsAsync<ChannelClosedException>(() =>
-            protocol.ObserveLoginChallengesAsync().GetAsyncEnumerator().MoveNextAsync().AsTask());
+        await using IAsyncEnumerator<LoginChallenge> challenges = protocol.ObserveLoginChallengesAsync().GetAsyncEnumerator();
+        Assert.False(await challenges.MoveNextAsync());
     }
 
     private static ChatMessage Message(ProtocolMessageKey key, DeliveryKind kind) => new(
@@ -202,5 +233,11 @@ public sealed class QqProtocolTests
         public void StopHeartbeat() { }
         public void ForceDisconnect(Exception exception) { IsConnected = false; Disconnected?.Invoke(exception); }
         public ValueTask DisposeAsync() { IsConnected = false; return ValueTask.CompletedTask; }
+    }
+
+    private sealed class ThrowingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => throw new HttpRequestException("Network disabled by test.");
     }
 }

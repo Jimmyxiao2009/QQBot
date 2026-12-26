@@ -63,13 +63,18 @@ public static class ConfigurationLoader
 
     public static void Validate(HostConfiguration c)
     {
+        if (c.Management is null || c.Security is null || c.Resources is null || c.Logging is null || c.Accounts is null || c.Connections is null)
+            throw new ConfigurationException("Configuration sections and lists cannot be null.");
         if (c.Version != 1) throw new ConfigurationException($"Unsupported configuration version {c.Version}; expected 1.");
         RequireId(c.Management.Listen, "management.listen");
         if (!ManagementEndpoint.TryParseLocalManagement(c.Management.Listen, out _, out var error)) throw new ConfigurationException(error);
+        if (OperatingSystem.IsWindows() && !c.Management.Listen.StartsWith("tcp:", StringComparison.Ordinal))
+            throw new ConfigurationException("Windows management supports loopback TCP only.");
         RequireId(c.Management.TokenFile, "management.tokenFile");
         Range(c.Management.MaxFrameBytes, 1024, 16 * 1024 * 1024, "management.maxFrameBytes");
         Range(c.Management.IdleTimeoutSeconds, 5, 3600, "management.idleTimeoutSeconds");
         Range(c.Management.MaxClients, 1, 256, "management.maxClients");
+        if (string.IsNullOrWhiteSpace(c.Security.CredentialStore)) throw new ConfigurationException("security.credentialStore cannot be empty.");
         if (!OperatingSystem.IsWindows() && c.Security.CredentialStore.Equals("plaintext", StringComparison.OrdinalIgnoreCase))
             throw new ConfigurationException("Plaintext credential storage is prohibited. Use platform, linux-keyfile, or secret-service.");
         if (!new[] { "platform", "linux-keyfile", "secret-service" }.Contains(c.Security.CredentialStore, StringComparer.OrdinalIgnoreCase))
@@ -77,6 +82,7 @@ public static class ConfigurationLoader
         Range(c.Resources.MaxBytes, 1, 256 * 1024 * 1024, "resources.maxBytes");
         Range(c.Resources.TimeoutSeconds, 1, 300, "resources.timeoutSeconds");
         Range(c.Resources.MaxRedirects, 0, 10, "resources.maxRedirects");
+        if (c.Resources.AllowedRoots is null) throw new ConfigurationException("resources.allowedRoots cannot be null.");
         foreach (var root in c.Resources.AllowedRoots) RequireId(root, "resources.allowedRoots entry");
         if (c.Logging.RetainedFiles is < 1 or > 100) throw new ConfigurationException("logging.retainedFiles must be 1..100.");
         Range(c.Logging.MaxFileBytes, 4096, 128 * 1024 * 1024, "logging.maxFileBytes");
@@ -85,15 +91,18 @@ public static class ConfigurationLoader
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var a in c.Accounts)
         {
+            if (a is null) throw new ConfigurationException("Account entries cannot be null.");
             RequireId(a.Id, "account.id");
             if (!AccountId.TryParse(a.Id, out _)) throw new ConfigurationException($"Invalid account id '{a.Id}'.");
             if (!ids.Add(a.Id)) throw new ConfigurationException($"Duplicate account id '{a.Id}'.");
-            if (a.DisplayName.Length > 200) throw new ConfigurationException("account.displayName is too long.");
+            if (a.DisplayName is null || a.DisplayName.Length > 200) throw new ConfigurationException("account.displayName is invalid or too long.");
+            if (a.Reconnect is null) throw new ConfigurationException("account.reconnect cannot be null.");
             ValidateReconnect(a.Reconnect);
         }
         ids.Clear();
         foreach (var connection in c.Connections)
         {
+            if (connection is null) throw new ConfigurationException("Connection entries cannot be null.");
             RequireId(connection.Id, "connection.id");
             if (!ids.Add(connection.Id)) throw new ConfigurationException($"Duplicate connection id '{connection.Id}'.");
             if (!AccountId.TryParse(connection.AccountId, out _) || !c.Accounts.Any(a => a.Id == connection.AccountId)) throw new ConfigurationException($"Connection '{connection.Id}' references unknown account '{connection.AccountId}'.");
@@ -103,6 +112,8 @@ public static class ConfigurationLoader
             if (connection.Kind.Equals("onebot", StringComparison.OrdinalIgnoreCase))
             {
                 if (connection.OneBot is null) throw new ConfigurationException($"Connection '{connection.Id}' requires oneBot settings.");
+                if (connection.OneBot.ReverseWebSockets is null || connection.OneBot.HttpPost is null)
+                    throw new ConfigurationException("oneBot.reverseWebSockets and oneBot.httpPost cannot be null.");
                 connection.OneBot.Forward ??= new ForwardTransportConfiguration
                 {
                     Listen = connection.OneBot.Listen,
@@ -126,21 +137,30 @@ public static class ConfigurationLoader
                 var targetIds = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var target in connection.OneBot.ReverseWebSockets.Concat<object>(connection.OneBot.HttpPost))
                 {
+                    if (target is null) throw new ConfigurationException("OneBot target entries cannot be null.");
                     string id, url;
                     ReconnectConfiguration retry;
                     if (target is ReverseWebSocketConfiguration ws)
                     {
+                        if (ws.Retry is null) throw new ConfigurationException($"Reverse WebSocket target '{id}' retry cannot be null.");
                         id = ws.Id; url = ws.Url; retry = ws.Retry;
                         if (!new[] { "universal", "api", "events" }.Contains(ws.Mode, StringComparer.OrdinalIgnoreCase))
                             throw new ConfigurationException($"Reverse WebSocket target '{id}' mode must be universal, api, or events.");
                     }
-                    else { var post = (HttpPostConfiguration)target; id = post.Id; url = post.Url; retry = post.Retry; }
+                    else
+                    {
+                        var post = (HttpPostConfiguration)target;
+                        if (post.Retry is null) throw new ConfigurationException($"HTTP POST target '{id}' retry cannot be null.");
+                        id = post.Id; url = post.Url; retry = post.Retry;
+                    }
                     RequireId(id, "oneBot target id");
                     if (!targetIds.Add(id)) throw new ConfigurationException($"Duplicate OneBot target id '{id}'.");
                     var expected = target is ReverseWebSocketConfiguration ? "ws" : "http";
                     if (!Uri.TryCreate(url, UriKind.Absolute, out var targetUri) || !targetUri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) &&
                         !targetUri.Scheme.StartsWith(expected, StringComparison.Ordinal))
                         throw new ConfigurationException($"OneBot target '{id}' has an invalid URL.");
+                    if (!string.IsNullOrEmpty(targetUri.UserInfo) || !string.IsNullOrEmpty(targetUri.Query) || !string.IsNullOrEmpty(targetUri.Fragment))
+                        throw new ConfigurationException($"OneBot target '{id}' cannot contain URL credentials, query, or fragment.");
                     if (target is ReverseWebSocketConfiguration && targetUri.Scheme is not ("ws" or "wss"))
                         throw new ConfigurationException($"Reverse WebSocket target '{id}' must use ws/wss.");
                     if (target is HttpPostConfiguration && targetUri.Scheme is not ("http" or "https"))
@@ -149,6 +169,8 @@ public static class ConfigurationLoader
                         string.IsNullOrWhiteSpace(target is ReverseWebSocketConfiguration reverse ? reverse.AccessTokenFile : ((HttpPostConfiguration)target).AccessTokenFile))
                         throw new ConfigurationException($"Non-loopback cleartext OneBot target '{id}' requires an accessTokenFile.");
                     ValidateReconnect(retry);
+                    if (target is HttpPostConfiguration && retry.MaxAttempts > 10)
+                        throw new ConfigurationException($"HTTP POST target '{id}' retry.maxAttempts must be 0..10 (0 means no retry).");
                 }
             }
             else
@@ -183,21 +205,38 @@ public static class ConfigurationLoader
         foreach (var account in c.Accounts)
         {
             var prefix = "QQBOT_ACCOUNT_" + Sanitize(account.Id) + "_";
-            if (bool.TryParse(Environment.GetEnvironmentVariable(prefix + "ENABLED"), out var enabled)) account.Enabled = enabled;
-            if (bool.TryParse(Environment.GetEnvironmentVariable(prefix + "AUTO_RECONNECT"), out var reconnect)) account.AutoReconnect = reconnect;
+            account.Enabled = GetBool(prefix + "ENABLED") ?? account.Enabled;
+            account.AutoReconnect = GetBool(prefix + "AUTO_RECONNECT") ?? account.AutoReconnect;
         }
         foreach (var connection in c.Connections)
         {
             var prefix = "QQBOT_CONNECTION_" + Sanitize(connection.Id) + "_";
-            if (bool.TryParse(Environment.GetEnvironmentVariable(prefix + "ENABLED"), out var enabled)) connection.Enabled = enabled;
+            connection.Enabled = GetBool(prefix + "ENABLED") ?? connection.Enabled;
             var listen = Environment.GetEnvironmentVariable(prefix + "LISTEN");
-            if (!string.IsNullOrWhiteSpace(listen) && connection.OneBot is not null) connection.OneBot.Listen = listen;
+            if (!string.IsNullOrWhiteSpace(listen) && connection.OneBot is not null)
+            {
+                connection.OneBot.Listen = listen;
+                if (connection.OneBot.Forward is not null) connection.OneBot.Forward.Listen = listen;
+            }
         }
     }
 
     private static string Sanitize(string value) => new(value.Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
-    private static int? GetInt(string name) => int.TryParse(Environment.GetEnvironmentVariable(name), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
-    private static void RequireId(string value, string field)
+    private static int? GetInt(string name)
+    {
+        var raw = Environment.GetEnvironmentVariable(name);
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)) throw new ConfigurationException($"{name} must be an integer.");
+        return value;
+    }
+    private static bool? GetBool(string name)
+    {
+        var raw = Environment.GetEnvironmentVariable(name);
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (!bool.TryParse(raw, out var value)) throw new ConfigurationException($"{name} must be true or false.");
+        return value;
+    }
+    private static void RequireId(string? value, string field)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Any(char.IsControl)) throw new ConfigurationException($"{field} must be non-empty and contain no control characters.");
     }
@@ -211,8 +250,23 @@ public static class ConfigurationLoader
         c.Logging.Directory = Path.GetFullPath(c.Logging.Directory, directory);
         c.Resources.AllowedRoots = c.Resources.AllowedRoots.Select(x => Path.GetFullPath(x, directory)).ToList();
         foreach (var connection in c.Connections)
+        {
+            if (connection.OneBot?.Forward is not null) connection.OneBot.Forward.AccessTokenFile = Absolute(connection.OneBot.Forward.AccessTokenFile, directory);
+            foreach (var reverse in connection.OneBot?.ReverseWebSockets ?? []) reverse.AccessTokenFile = Absolute(reverse.AccessTokenFile, directory);
+            foreach (var post in connection.OneBot?.HttpPost ?? []) post.AccessTokenFile = Absolute(post.AccessTokenFile, directory);
             if (!string.IsNullOrWhiteSpace(connection.OneBot?.AccessTokenFile))
                 connection.OneBot.AccessTokenFile = Path.GetFullPath(connection.OneBot.AccessTokenFile, directory);
+        }
+    }
+
+    private static string? Absolute(string? path, string directory) => string.IsNullOrWhiteSpace(path) ? path : Path.GetFullPath(path, directory);
+
+    internal static ConnectionConfiguration ParseConnection(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        RejectDuplicateProperties(document.RootElement);
+        return JsonSerializer.Deserialize<ConnectionConfiguration>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            ?? throw new ConfigurationException("Connection must be a JSON object.");
     }
 }
 
@@ -268,10 +322,10 @@ internal static class ManagementEndpoint
     public static bool TryParseHostPort(string value, out Uri uri)
     {
         uri = null!;
-        if (string.IsNullOrWhiteSpace(value)) return false;
+        if (string.IsNullOrWhiteSpace(value) || value.Contains("://", StringComparison.Ordinal) || value.IndexOfAny(['/', '?', '#', '@']) >= 0) return false;
         var candidate = value.Contains("://") ? value : "http://" + value;
         if (!Uri.TryCreate(candidate, UriKind.Absolute, out uri!) || uri.Host.Length == 0) return false;
-        if (!uri.IsDefaultPort && uri.Port is < 1 or > 65535) return false;
+        if (uri.Port is < 1 or > 65535) return false;
         return true;
     }
 

@@ -30,14 +30,14 @@ internal static class OneBotMessageConverter
             switch (segment.Type)
             {
                 case "text":
-                    result.Add(MessageSegment.Text(RequiredString(segment, "text")));
+                    result.Add(MessageSegment.Text(segment.GetString("text") ?? throw Invalid("A text segment requires a string 'text' value.")));
                     break;
                 case "face":
                     result.Add(MessageSegment.Face(RequiredString(segment, "id")));
                     break;
                 case "at":
                     var target = RequiredString(segment, "qq");
-                    _ = ChatId.Private(target);
+                    if (target != "all") _ = ChatId.Private(target);
                     result.Add(MessageSegment.At(target, segment.GetString("name")));
                     break;
                 case "reply":
@@ -47,6 +47,8 @@ internal static class OneBotMessageConverter
                     result.Add(MessageSegment.Reply(replyId.ToString(CultureInfo.InvariantCulture), ToProtocolKey(reply)));
                     break;
                 case "image":
+                    if (segment.GetString("type") == "flash")
+                        throw Unsupported("Flash images are not supported by the current QQ protocol adapter.");
                     var image = await LoadMediaAsync(segment, protocol, chatId, resources, cancellationToken).ConfigureAwait(false);
                     result.Add(MessageSegment.Image(image, string.Equals(segment.GetString("sub_type"), "1", StringComparison.Ordinal)));
                     break;

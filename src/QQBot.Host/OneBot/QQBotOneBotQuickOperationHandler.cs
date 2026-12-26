@@ -94,10 +94,13 @@ public sealed class QQBotOneBotQuickOperationHandler : IOneBotQuickOperationHand
         if (quickOperation.TryGetProperty("reply", out var reply))
         {
             IReadOnlyList<MessageSegment> segments;
+            var autoEscape = quickOperation.TryGetProperty("auto_escape", out var escapeValue) &&
+                escapeValue.ValueKind == JsonValueKind.Boolean && escapeValue.GetBoolean();
             try
             {
                 segments = reply.ValueKind switch
                 {
+                    JsonValueKind.String when autoEscape => [MessageSegment.Text(reply.GetString()!)],
                     JsonValueKind.String => CqCodec.Parse(reply.GetString()!),
                     JsonValueKind.Array or JsonValueKind.Object => CqCodec.ParseArray(reply),
                     _ => throw new OneBotOperationException(OneBotRetCodes.InvalidRequest, "Quick reply must be a string, segment array, or segment object.")
@@ -110,13 +113,16 @@ public sealed class QQBotOneBotQuickOperationHandler : IOneBotQuickOperationHand
             if (groupId.HasValue && quickOperation.TryGetProperty("at_sender", out var atSender) && atSender.ValueKind == JsonValueKind.Boolean && atSender.GetBoolean())
             {
                 var senderId = eventPayload.GetProperty("user_id").GetInt64().ToString(System.Globalization.CultureInfo.InvariantCulture);
-                segments = [.. segments, MessageSegment.At(senderId)];
+                segments = [.. segments, new MessageSegment("at", new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+                {
+                    ["qq"] = JsonSerializer.SerializeToElement(senderId)
+                })];
             }
             var send = new OneBotSendMessageParameters
             {
                 MessageType = messageType, GroupId = groupId,
                 UserId = groupId.HasValue ? null : RequiredInt64(eventPayload, "user_id"),
-                Message = reply, AutoEscape = false, Segments = segments
+                Message = reply, AutoEscape = autoEscape, Segments = segments
             };
             lastResult = groupId.HasValue
                 ? await _api.SendGroupMsgAsync(send, cancellationToken).ConfigureAwait(false)

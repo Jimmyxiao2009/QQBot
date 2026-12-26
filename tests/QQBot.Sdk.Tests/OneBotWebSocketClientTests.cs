@@ -143,6 +143,35 @@ public sealed class OneBotWebSocketClientTests
     }
 
     [Fact]
+    public async Task EchoCorrelation_IgnoresObjectPropertyOrderAndNumberSpelling()
+    {
+        await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
+            KestrelFixture.MapWebSocket(app, "/api", async (_, socket) =>
+            {
+                await WebSocketTestHelpers.ReceiveJsonAsync(socket);
+                const string response = """
+                    {"status":"ok","retcode":0,"data":{"online":true},"echo":{"b":2,"a":1,"n":1,"big":1e30}}
+                    """;
+                await socket.SendAsync(
+                    new ArraySegment<byte>(System.Text.Encoding.UTF8.GetBytes(response)),
+                    WebSocketMessageType.Text,
+                    endOfMessage: true,
+                    CancellationToken.None);
+                await WebSocketTestHelpers.WaitForCloseAsync(socket);
+            }));
+
+        await using OneBotWebSocketClient client = new(new Uri(server.BaseAddress, "ws/api"));
+        await client.StartAsync();
+        using JsonDocument echo = JsonDocument.Parse("""{"a":1.0,"n":1e0,"big":1000000000000000000000000000000,"b":2}""");
+
+        OneBotApiResponse response = await client.CallAsync("get_status", echo: echo.RootElement)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(response.IsSucceeded);
+        Assert.Equal(2, response.Echo?.GetProperty("b").GetInt32());
+    }
+
+    [Fact]
     public async Task Reverse_SendsRequiredHeaders_AndSupportsApiAndEventOnUniversalConnection()
     {
         TaskCompletionSource<string> authorization = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -335,6 +364,6 @@ public sealed class OneBotWebSocketClientTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.CallAsync("get_status"));
     }
 
-    private sealed record WebSocketMessageResult([property: System.Text.Json.Serialization.JsonPropertyName("message_id")] int MessageId);
-    private sealed record WebSocketValueResult(int Value);
+    public sealed record WebSocketMessageResult([property: System.Text.Json.Serialization.JsonPropertyName("message_id")] int MessageId);
+    public sealed record WebSocketValueResult(int Value);
 }

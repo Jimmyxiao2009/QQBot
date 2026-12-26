@@ -16,6 +16,7 @@ public sealed class OneBotApiResponse
     public string Status { get; init; } = string.Empty;
 
     [JsonRequired]
+    [JsonPropertyName("retcode")]
     public int RetCode { get; init; }
 
     [JsonRequired]

@@ -16,4 +16,5 @@
   <Project Path="tests/QQBot.Integration.Tests/QQBot.Integration.Tests.csproj" />
   <Project Path="tests/QQBot.Sdk.Tests/QQBot.Sdk.Tests.csproj" />
   <Project Path="tests/QQBot.Host.Tests/QQBot.Host.Tests.csproj" />
+  <Project Path="tests/QQBot.Cli.Tests/QQBot.Cli.Tests.csproj" />
 </Solution>

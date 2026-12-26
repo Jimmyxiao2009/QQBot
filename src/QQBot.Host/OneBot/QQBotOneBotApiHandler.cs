@@ -23,7 +23,8 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
     private readonly SafeResourceLoader _resources;
     private readonly OneBotApiDispatcher _dispatcher;
 
-    public QQBotOneBotApiHandler(IQQProtocol protocol, AccountId accountId, MessageIdStore messageIds, SafeResourceLoader resources)
+    public QQBotOneBotApiHandler(IQQProtocol protocol, AccountId accountId, MessageIdStore messageIds, SafeResourceLoader resources,
+        IOneBotBackgroundQueue? backgroundQueue = null)
     {
         _protocol = protocol ?? throw new ArgumentNullException(nameof(protocol));
         _accountId = accountId ?? throw new ArgumentNullException(nameof(accountId));
@@ -31,7 +32,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
         _resources = resources ?? throw new ArgumentNullException(nameof(resources));
         if (protocol.AccountId != accountId)
             throw new ArgumentException("The protocol instance belongs to a different account.", nameof(protocol));
-        _dispatcher = new OneBotApiDispatcher(this);
+        _dispatcher = new OneBotApiDispatcher(this, backgroundQueue);
     }
 
     public AccountId AccountId => _accountId;
@@ -171,7 +172,11 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
     public override async ValueTask<JsonElement?> SetFriendAddRequestAsync(OneBotFriendAddRequestParameters p, CancellationToken ct)
     {
         var request = await ResolveFriendRequestAsync(p.Flag, ct).ConfigureAwait(false);
+        if (!p.Approve && !string.IsNullOrWhiteSpace(p.Remark))
+            throw OneBotMessageConverter.Invalid("A rejected friend request cannot set a remark.");
         await CallAsync(() => _protocol.RespondFriendRequestAsync(request, p.Approve, ct), ct).ConfigureAwait(false);
+        if (p.Approve && !string.IsNullOrWhiteSpace(p.Remark))
+            await CallAsync(() => _protocol.SetFriendRemarkAsync(request.Uin, p.Remark, ct), ct).ConfigureAwait(false);
         return null;
     }
 
@@ -270,7 +275,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
     {
         ct.ThrowIfCancellationRequested();
         var online = _protocol.State == AccountState.Online;
-        return new(JsonSerializer.SerializeToElement(new { online, good = _protocol.State != AccountState.Faulted }, OneBotJson.Options));
+        return new(JsonSerializer.SerializeToElement(new { online, good = online }, OneBotJson.Options));
     }
 
     public override ValueTask<JsonElement?> GetVersionInfoAsync(CancellationToken ct)
@@ -407,9 +412,13 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (ProtocolCapabilityException exception) { throw OneBotOperationException.Unsupported(exception.Message, exception); }
         catch (ResourceSecurityException exception) { throw new OneBotOperationException(OneBotRetCodes.ResourcePolicyRejected, exception.Message, exception); }
-        catch (MessageIdStoreDatabaseException exception) { throw Failed("Persistent message storage failed."); }
+        catch (MessageIdStoreDatabaseException) { throw Failed("Persistent message storage failed."); }
         catch (OneBotOperationException) { throw; }
         catch (NotSupportedException exception) { throw OneBotOperationException.Unsupported(exception.Message, exception); }
+        catch (ProtocolMessageSendOutcomeUnknownException exception)
+        {
+            throw new OneBotOperationException(OneBotRetCodes.SendOutcomeUnknown, "send outcome unknown; do not retry automatically", exception);
+        }
         catch (SessionExpiredException exception) { throw Failed(exception.Message); }
         catch (LoginFailedException exception) { throw Failed("The account login failed."); }
         catch (InvalidOperationException exception) { throw Failed(exception.Message); }
@@ -425,6 +434,10 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
         catch (MessageIdStoreDatabaseException) { throw Failed("Persistent message storage failed."); }
         catch (OneBotOperationException) { throw; }
         catch (NotSupportedException exception) { throw OneBotOperationException.Unsupported(exception.Message, exception); }
+        catch (ProtocolMessageSendOutcomeUnknownException exception)
+        {
+            throw new OneBotOperationException(OneBotRetCodes.SendOutcomeUnknown, "send outcome unknown; do not retry automatically", exception);
+        }
         catch (SessionExpiredException exception) { throw Failed(exception.Message); }
         catch (LoginFailedException) { throw Failed("The account login failed."); }
         catch (InvalidOperationException exception) { throw Failed(exception.Message); }
