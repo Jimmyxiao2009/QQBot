@@ -1,6 +1,6 @@
 # QQBot handoff
 
-Updated: 2026-12-27. Status: six-platform CI validation passed; Alpha prerelease publication is the remaining release step. This file is the continuity entry point for the next agent.
+Updated: 2026-12-27. Status: six-platform CI validation passed and [v0.1.0-alpha.1](https://github.com/Jimmyxiao2009/QQBot/releases/tag/v0.1.0-alpha.1) is published as a public prerelease with 34 assets. Real QQ login remains unverified. This file is the continuity entry point for the next agent.
 
 ## Non-negotiable constraints
 

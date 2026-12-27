@@ -226,6 +226,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease \
             --jq '.isDraft == true and .isPrerelease == true' > "$RUNNER_TEMP/release-metadata.txt"
           grep -Fxq true "$RUNNER_TEMP/release-metadata.txt"
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease

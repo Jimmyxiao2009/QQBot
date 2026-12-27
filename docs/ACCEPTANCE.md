@@ -4,7 +4,9 @@ Updated: 2026-12-27. Status: **Alpha CI validation passed; real QQ login remains
 
 ## Final build evidence
 
+- Published Alpha prerelease: [v0.1.0-alpha.1](https://github.com/Jimmyxiao2009/QQBot/releases/tag/v0.1.0-alpha.1), **34 uploaded assets**, public and marked prerelease. The release build reran all six platform jobs successfully from the tagged commit before publication.
 - CI run: [52063857056](https://github.com/Jimmyxiao2009/QQBot/actions/runs/52063857056), commit `58d3362532b591b4a7a8d75a8bd5a38ffa7d5b32`.
+- Release build: [52065339707](https://github.com/Jimmyxiao2009/QQBot/actions/runs/52065339707), tag commit `1400bd6bd512ca2b30ae3b985fec94e33ed660b8`. All six build jobs passed. The final publish-metadata command initially failed because `gh release view --jq` also required `--json`; the complete draft and assets were verified, then the draft was published manually. The workflow command is corrected on `main`.
 - Six platform jobs: Windows x64/ARM64, Linux x64/ARM64, macOS x64/ARM64. Each job built the native library with CMake, ran CTest, built the full .NET solution, ran all xUnit projects against the real native ABI, published self-contained Headless and Desktop, packaged both, and ran the packaged Headless `version`, `doctor`, and `config validate` smoke commands.
 - Linux x64 and Linux ARM64 additionally built and ran the chiseled Docker image with a read-only root filesystem, `/tmp` tmpfs, all capabilities dropped, no-new-privileges, and the configured non-root UID; both packaged Headless user-space smoke tests passed.
 - Source-quality job passed structured-file checks, shell syntax checks, `dotnet format --verify-no-changes`, dependency vulnerability audit, and gitleaks.
@@ -26,6 +28,7 @@ Updated: 2026-12-27. Status: **Alpha CI validation passed; real QQ login remains
 | macOS x64/ARM64 Headless and `.app` packages | Passed | Build/package/Headless smoke; **GUI was not launched on macOS hardware** |
 | Dependency vulnerability audit and gitleaks | Passed | Source-quality job in CI run above |
 | Downloaded Linux ARM64 package checksum | Passed | `sha256sum -c qqbot-headless-linux-arm64.tar.gz.sha256` |
+| Published Linux ARM64 release asset checksum | Passed | Downloaded through the GitHub asset API; per-file SHA-256 and `SHA256SUMS` entry both matched `6b8f55bd1c59b1c94f89732da81242a83c479de68f73cba57b7285181e61df01` |
 | Downloaded Linux ARM64 `qqbot version` | Passed | Returned `0.1.0.0`, `OneBot 11`, management protocol version 1 |
 | Downloaded Linux ARM64 `qqbot doctor --json` | Passed | `status=ok`, `storageWritable=true`, native `available=true`, `selfCheckPassed=true`, `coreChecks=491`, `onlineVerified=false` |
 | Downloaded Linux ARM64 no-account user-space lifecycle | Passed | Real packaged binary started, wrote management token/storage, reported status, and stopped gracefully; no QQ account configured |
