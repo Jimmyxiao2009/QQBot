@@ -25,7 +25,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-          cache: true
+          cache: false
       - name: Restore
         run: dotnet restore QQBot.slnx
       - name: Static source checks
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-          cache: true
+          cache: false
       - name: Configure native library
         shell: bash
         run: |
