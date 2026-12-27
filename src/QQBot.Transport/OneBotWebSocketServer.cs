@@ -1,5 +1,8 @@
 using System.Net;
+using System.Net.WebSockets;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace QQBot.Transport;
 

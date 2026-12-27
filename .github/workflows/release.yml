@@ -132,6 +132,7 @@ jobs:
           grep -Fq '"status":"ok"' <<< "$doctor_json"
           grep -Fq '"selfCheckPassed":true' <<< "$doctor_json"
           if [[ "${{ matrix.rid }}" == linux-* ]]; then
+            headless="$PWD/artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot"
             env -u QQWP_NATIVE_LIBRARY bash tests/smoke-headless-user-space.sh "$headless"
           fi
           docker save "$image" -o "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar"

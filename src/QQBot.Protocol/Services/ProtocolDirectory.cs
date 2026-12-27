@@ -111,7 +111,7 @@ public static class ProtocolDirectory
                 string nickname = Text(itemData, 14);
                 int categoryId = JceReader.Find(itemData, 1, out JceField categoryField)
                     ? checked((int)categoryField.IntValue) : 0;
-                if (!categories.TryGetValue(categoryId, out string category) || string.IsNullOrEmpty(category))
+                if (!categories.TryGetValue(categoryId, out string? category) || string.IsNullOrEmpty(category))
                     category = "我的好友";
                 items.Add(new FriendContact(account, uin, string.IsNullOrEmpty(nickname) ? uin : nickname)
                 {

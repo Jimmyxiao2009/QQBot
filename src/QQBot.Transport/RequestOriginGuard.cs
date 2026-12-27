@@ -24,7 +24,7 @@ internal static class RequestOriginGuard
             !string.Equals(host, endpoint.Host, StringComparison.OrdinalIgnoreCase)) return false;
         if (!endpointIsAny && port != endpoint.Port) return false;
 
-        if (!context.Request.Headers.Origin.TryGetValue(out var values)) return true;
+        if (!context.Request.Headers.TryGetValue("Origin", out var values) || values.Count == 0) return true;
         var origin = values.ToString();
         if (string.IsNullOrWhiteSpace(origin) || origin == "null") return false;
         if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||

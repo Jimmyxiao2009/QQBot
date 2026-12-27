@@ -39,7 +39,7 @@ public sealed record WebSocketListenerConfiguration : HttpListenerConfiguration
     public int MaxClients { get; init; } = 128;
     public int MaxEventQueueBytes { get; init; } = 4 * 1024 * 1024;
 
-    public void Validate()
+    public new void Validate()
     {
         base.Validate();
         if (IdleTimeout < TimeSpan.FromSeconds(10) || MaxClients is < 1 or > 4096 || MaxEventQueueBytes is < 4096 or > 64 * 1024 * 1024)

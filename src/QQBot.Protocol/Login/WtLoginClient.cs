@@ -353,7 +353,8 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
         uint sequence = _transport.NextSequence();
         byte[] request = JceWriter.BuildRequestDataV3(sequence, "PushService", "SvcReqRegister", "SvcReqRegister", body.ToArray(), 0);
         SsoReply reply = await _transport.SendRequestWithSeqAsync(sequence, "StatSvc.register", request, 1, false, ct).ConfigureAwait(false);
-        byte[] payload = JceReader.ExtractPayload(reply.Body, "SvcRespRegister");
+        byte[] payload = JceReader.ExtractPayload(reply.Body, "SvcRespRegister")
+            ?? throw new InvalidDataException("QQ returned an empty online registration response.");
         if (!JceReader.Find(payload, 2, out JceField codeField) || !codeField.IsInt)
             throw new InvalidDataException("Invalid online registration response.");
         string error = JceReader.Find(payload, 3, out JceField messageField) && messageField.IsString ? messageField.AsString() : string.Empty;
@@ -383,9 +384,9 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
         bool hasD2Key = ByteReader.FindTlv(inner, 0x305, out byte[]? d2Key) && d2Key is { Length: 16 };
         if (fromFullLogin && (!hasTgt || !hasD2 || !hasD2Key))
             throw new InvalidDataException("Login tickets are incomplete.");
-        if (ByteReader.FindTlv(inner, 0x10A, out tgt) && tgt.Length > 0) _transport.Tgt = tgt;
-        if (ByteReader.FindTlv(inner, 0x143, out d2) && d2.Length > 0) _transport.D2 = d2;
-        if (ByteReader.FindTlv(inner, 0x305, out d2Key) && d2Key.Length == 16) _transport.D2Key = d2Key;
+        if (ByteReader.FindTlv(inner, 0x10A, out tgt) && tgt is { Length: > 0 }) _transport.Tgt = tgt;
+        if (ByteReader.FindTlv(inner, 0x143, out d2) && d2 is { Length: > 0 }) _transport.D2 = d2;
+        if (ByteReader.FindTlv(inner, 0x305, out d2Key) && d2Key is { Length: 16 }) _transport.D2Key = d2Key;
         if (ByteReader.FindTlv(inner, 0x108, out byte[]? ksid) && ksid is { Length: > 0 }) _transport.Ksid = ksid;
         if (ByteReader.FindTlv(inner, 0x134, out byte[]? wtKey) && wtKey is { Length: 16 }) _wtKey = wtKey;
         if (ByteReader.FindTlv(inner, 0x11A, out byte[]? t11a) && t11a is { Length: >= 5 })
@@ -628,7 +629,7 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
         _tmpPwd = tmpPwd;
         _tmpSig = tmpSig;
         _tgtgtKey = tgtgtKey;
-        _qrTicket = ByteReader.FindTlv(records, 0x65, out byte[]? ticket) ? ticket : [];
+        _qrTicket = ByteReader.FindTlv(records, 0x65, out byte[]? ticket) && ticket is not null ? ticket : [];
     }
 
     private void UnwrapQrTmpPwd()

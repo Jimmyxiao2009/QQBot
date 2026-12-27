@@ -14,7 +14,7 @@ internal sealed class ForwardWebSocketSession
     private readonly bool _allowApi;
     private readonly SemaphoreSlim _apiSlots = new(64, 64);
     private readonly HashSet<Task> _apiTasks = [];
-    private readonly Channel<JsonElement> _queue = Channel.CreateBounded<JsonElement>(new BoundedChannelOptions(256)
+    private readonly Channel<byte[]> _queue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(256)
     {
         SingleReader = true,
         SingleWriter = false,

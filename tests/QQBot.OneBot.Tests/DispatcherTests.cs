@@ -435,7 +435,7 @@ public sealed class RequestParserTests
 
         Assert.Equal("get_login_info", request.Action);
         Assert.Equal(JsonValueKind.Object, request.Params.ValueKind);
-        Assert.Equal(0, request.Params.EnumerateObject().Count());
+        Assert.Empty(request.Params.EnumerateObject());
         Assert.False(request.HasEcho);
         Assert.Null(request.Echo);
     }

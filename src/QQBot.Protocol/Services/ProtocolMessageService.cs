@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -1182,6 +1183,7 @@ public sealed class ProtocolMessageService : IDisposable
         public ulong Uid { get; set; }
         public IReadOnlyList<MessageSegment>? Segments { get; set; }
 
+        [SetsRequiredMembers]
         public MessageEntry(ProtocolMessage message, ProtocolMessageKey key, uint sequence, uint random,
             ulong uid, string targetKey, IReadOnlyList<MessageSegment>? segments)
         {

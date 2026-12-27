@@ -1,7 +1,10 @@
 using System.Net;
+using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.WebUtilities;
 using QQBot.OneBot;
 
@@ -209,10 +212,10 @@ public sealed class OneBotHttpServer : IAsyncDisposable
     private static bool MediaTypeIsJson(string? value) => value is not null &&
         (value.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) || value.Contains("+json", StringComparison.OrdinalIgnoreCase));
 
-    private static Task WriteAsync(HttpContext context, OneBotResponse response, CancellationToken cancellationToken)
+    private static async Task WriteAsync(HttpContext context, OneBotResponse response, CancellationToken cancellationToken)
     {
         context.Response.ContentType = "application/json; charset=utf-8";
-        return context.Response.Body.WriteAsync(OneBotWire.Serialize(response), cancellationToken);
+        await context.Response.Body.WriteAsync(OneBotWire.Serialize(response), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken = default)
