@@ -13,7 +13,7 @@
         <StackPanel Spacing="8">
           <TextBlock Classes="section" Text="{DynamicResource ApiAction}" />
           <ComboBox ItemsSource="{Binding AccountIds}" SelectedItem="{Binding AccountId, Mode=TwoWay}" HorizontalAlignment="Stretch" />
-          <TextBox Text="{Binding Action, Mode=TwoWay}" Watermark="get_login_info" />
+          <TextBox Text="{Binding Action, Mode=TwoWay}" PlaceholderText="get_login_info" />
           <TextBlock Text="{DynamicResource ApiParams}" Classes="muted" />
           <TextBox Text="{Binding Parameters, Mode=TwoWay}" AcceptsReturn="True" MinHeight="160" FontFamily="Cascadia Mono,Consolas,monospace" />
           <WrapPanel>
@@ -34,7 +34,7 @@
         <StackPanel Spacing="8">
           <TextBlock Classes="section" Text="{DynamicResource EventStream}" />
           <TextBox Text="{Binding SelectedEvent, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" MinHeight="150"
-                   Watermark="{DynamicResource NoEvents}" FontFamily="Cascadia Mono,Consolas,monospace" TextWrapping="NoWrap" />
+                   PlaceholderText="{DynamicResource NoEvents}" FontFamily="Cascadia Mono,Consolas,monospace" TextWrapping="NoWrap" />
           <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
           <TextBlock Text="{Binding StatusMessage}" Foreground="#58c472" />
           <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="4" />

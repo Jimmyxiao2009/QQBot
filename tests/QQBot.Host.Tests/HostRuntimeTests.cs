@@ -12,6 +12,30 @@ namespace QQBot.Host.Tests;
 public sealed class HostRuntimeTests
 {
     [Fact]
+    public async Task Logout_stops_account_and_deletes_classic_ticket_credential()
+    {
+        using var temporary = new TestTemporaryDirectory();
+        await using var logs = new TestLogScope();
+        var id = AccountId.Create("account-logout");
+        var credentials = new NullCredentialStore();
+        using var accounts = new SqliteAccountStore(System.IO.Path.Combine(temporary.Path, "data"), credentials);
+        var configuration = new HostConfiguration
+        {
+            Accounts = [new AccountConfiguration { Id = id.Value }],
+            Management = new ManagementConfiguration { Listen = "pipe:logout-test", TokenFile = System.IO.Path.Combine(temporary.Path, "token") }
+        };
+        await using var runtime = new HostRuntime(configuration, System.IO.Path.Combine(temporary.Path, "config.json"),
+            _ => new FakeQQProtocol(id), protocolConfigured: true, logs.Log, new HostMetrics(), credentials, accounts,
+            Array.Empty<IOneBotConnection>(), apiInvoker: null, nativeDiagnostics: null, eventSink: null);
+
+        await runtime.StartAsync(CancellationToken.None);
+        await runtime.LogoutAsync(id.Value);
+
+        Assert.Contains((id.Value, "qqbot.classic.tickets.v1"), credentials.Deleted);
+        Assert.Equal("Stopped", runtime.Snapshot().Accounts.Single().State);
+    }
+
+    [Fact]
     public async Task Runtime_contains_one_account_startup_failure_and_keeps_sibling_online()
     {
         using var temporary = new TestTemporaryDirectory();
@@ -78,12 +102,16 @@ public sealed class HostRuntimeTests
 
     private sealed class NullCredentialStore : ISecureCredentialStore
     {
+        public List<(string Account, string Name)> Deleted { get; } = [];
         public string Mode => "test";
         public Task SetAsync(string accountId, string name, byte[] value, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
         public Task<byte[]?> GetAsync(string accountId, string name, CancellationToken cancellationToken = default) =>
             Task.FromResult<byte[]?>(null);
-        public Task DeleteAsync(string accountId, string name, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
+        public Task DeleteAsync(string accountId, string name, CancellationToken cancellationToken = default)
+        {
+            Deleted.Add((accountId, name));
+            return Task.CompletedTask;
+        }
     }
 }

@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Data.Core.Plugins;
 using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
@@ -30,7 +29,6 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        DisableAvaloniaDataValidation();
         Localization.ApplyLanguage(DesktopSettings.Load().Language);
     }
 
@@ -52,16 +50,6 @@ public partial class App : Application
             };
         }
         base.OnFrameworkInitializationCompleted();
-    }
-
-    private static void DisableAvaloniaDataValidation()
-    {
-        // Keep runtime validation in view models: binding validators cannot await IPC.
-        foreach (var validator in BindingPlugins.DataValidators.ToArray())
-        {
-            if (validator.GetType().Name.Contains("DataAnnotations", StringComparison.OrdinalIgnoreCase))
-                BindingPlugins.DataValidators.Remove(validator);
-        }
     }
 
 }

@@ -68,7 +68,7 @@ public sealed class MessageIdStore
         try
         {
             using var connection = _database.OpenConnection();
-            using var transaction = connection.BeginTransaction(TransactionMode.Immediate);
+            using var transaction = connection.BeginTransaction(deferred: false);
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
             command.CommandText = $"""
@@ -218,7 +218,7 @@ public sealed class MessageIdStore
         try
         {
             using var connection = _database.OpenConnection();
-            using var transaction = connection.BeginTransaction(TransactionMode.Immediate);
+            using var transaction = connection.BeginTransaction(deferred: false);
             var deleted = 0;
             if (olderThan is { } age)
             {

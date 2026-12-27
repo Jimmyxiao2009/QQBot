@@ -8,7 +8,7 @@
     <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
     <StackPanel Spacing="8">
       <TextBlock Text="{DynamicResource ConfirmTypeAction}" />
-      <TextBox Text="{Binding TypedAction, Mode=TwoWay}" Watermark="{Binding Action}" />
+      <TextBox Text="{Binding TypedAction, Mode=TwoWay}" PlaceholderText="{Binding Action}" />
     </StackPanel>
     <TextBlock Foreground="{DynamicResource DangerBrush}" Text="{Binding Error}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

@@ -483,10 +483,10 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
         {
             case JsonValueKind.Object:
                 writer.WriteStartObject();
-                KeyValuePair<string, JsonElement>[] properties = value.EnumerateObject()
+                JsonProperty[] properties = value.EnumerateObject()
                     .OrderBy(property => property.Name, StringComparer.Ordinal)
                     .ToArray();
-                foreach (KeyValuePair<string, JsonElement> property in properties)
+                foreach (JsonProperty property in properties)
                 {
                     writer.WritePropertyName(property.Name);
                     WriteCanonicalEcho(writer, property.Value);

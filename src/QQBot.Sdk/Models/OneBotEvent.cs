@@ -5,7 +5,8 @@ namespace QQBot.Sdk.Models;
 /// <summary>An OneBot 11 event with validated base fields and its original JSON payload.</summary>
 public sealed class OneBotEvent
 {
-    private OneBotEvent(long time, long selfId, string postType, JsonElement raw)
+    /// <summary>Creates an event from its base fields and an owned copy of its JSON payload.</summary>
+    public OneBotEvent(long time, long selfId, string postType, JsonElement raw)
     {
         Time = time;
         SelfId = selfId;

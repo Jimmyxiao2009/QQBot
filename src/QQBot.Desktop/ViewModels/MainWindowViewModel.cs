@@ -70,7 +70,11 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public AsyncRelayCommand ConnectCommand { get; }
     public AsyncRelayCommand DisconnectCommand { get; }
     public AsyncRelayCommand RefreshAllCommand { get; }
-    public object? CurrentView { get => _currentView; private set => Set(ref _currentView, value); }
+    public object? CurrentView
+    {
+        get => _currentView;
+        private set { Set(ref _currentView, value); }
+    }
     public NavigationItem? SelectedNavigation
     {
         get => _selectedNavigation;

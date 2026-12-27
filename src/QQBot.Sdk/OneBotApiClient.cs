@@ -100,7 +100,7 @@ public sealed class OneBotApiClient : IDisposable
         JsonElement? normalizedEcho = NormalizeEcho(echo);
         if (normalizedEcho is { } echoValue)
         {
-            body["echo"] = echoValue.Value.Clone();
+            body["echo"] = echoValue;
         }
 
         string json = JsonSerializer.Serialize(body, OneBotJson.Options);

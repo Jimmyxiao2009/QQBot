@@ -85,7 +85,7 @@ public sealed class SqliteDatabase : IDisposable
 
             VerifyIntegrity(connection);
 
-            using (var transaction = connection.BeginTransaction(TransactionMode.Immediate))
+            using (var transaction = connection.BeginTransaction(deferred: false))
             {
                 var version = Convert.ToInt32(Scalar(
                     connection,

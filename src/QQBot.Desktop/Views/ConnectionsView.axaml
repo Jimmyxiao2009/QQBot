@@ -41,7 +41,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Margin="8,0,0,8" Spacing="5">
             <TextBlock Text="{DynamicResource Target}" Classes="muted" />
-            <TextBox Text="{Binding Editor.Target, Mode=TwoWay}" Watermark="ws://127.0.0.1:3001 / http://127.0.0.1:5700" />
+            <TextBox Text="{Binding Editor.Target, Mode=TwoWay}" PlaceholderText="ws://127.0.0.1:3001 / http://127.0.0.1:5700" />
           </StackPanel>
           <StackPanel Grid.Column="0" Grid.Row="1" Margin="0,0,8,8" Spacing="5">
             <TextBlock Text="{DynamicResource BoundAccount}" Classes="muted" />
@@ -49,7 +49,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Grid.Row="1" Margin="8,0,0,8" Spacing="5">
             <TextBlock Text="{DynamicResource AccessToken}" Classes="muted" />
-            <PasswordBox x:Name="AccessTokenBox" PasswordChanged="AccessToken_PasswordChanged" Watermark="{DynamicResource WriteOnlySecret}" />
+            <TextBox x:Name="AccessTokenBox" PasswordChar="●" TextChanged="AccessToken_PasswordChanged" PlaceholderText="{DynamicResource WriteOnlySecret}" />
           </StackPanel>
           <CheckBox Grid.Column="0" Grid.Row="2" Content="{DynamicResource Enabled}" IsChecked="{Binding Editor.Enabled, Mode=TwoWay}" />
           <TextBlock Grid.Column="1" Grid.Row="2" Text="{DynamicResource WriteOnlySecret}" Classes="muted" />

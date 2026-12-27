@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Text.Json;
+using System.Threading.Channels;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using QQBot.Desktop.Infrastructure;
@@ -133,14 +135,14 @@ public sealed class LogsViewModel : PageViewModel
         _filterView?.Refresh();
     }
 
-    private System.ComponentModel.ICollectionView? _filterView;
+    private DataGridCollectionView? _filterView;
 
-    public System.ComponentModel.ICollectionView FilteredItems
+    public DataGridCollectionView FilteredItems
     {
         get
         {
             if (_filterView is not null) return _filterView;
-            _filterView = System.ComponentModel.CollectionViewSource.GetDefaultView(Items);
+            _filterView = new DataGridCollectionView(Items);
             _filterView.Filter = item => Matches(item as LogEntry);
             return _filterView;
         }

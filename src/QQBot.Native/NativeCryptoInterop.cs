@@ -168,19 +168,19 @@ public static class NativeCryptoInterop
     {
         _ = AbiInfo;
         if (NativeExports.CoreSelfTest(out NativeCoreResults core) == 0 || core.Failed != 0 || core.Checks == 0)
-            return NativeSelfCheckResult.Failure(
+            return NativeSelfCheckResult.CreateFailure(
                 $"Core vectors failed: checks={core.Checks}, failed={core.Failed}.", core);
 
         byte[] expectedMd5 = [0x90, 0x01, 0x50, 0x98, 0x3C, 0xD2, 0x4F, 0xB0,
             0xD6, 0x96, 0x3F, 0x7D, 0x28, 0xE1, 0x7F, 0x72];
         if (!Md5Ascii("abc").AsSpan().SequenceEqual(expectedMd5))
-            return NativeSelfCheckResult.Failure("MD5 vector mismatch.", core);
+            return NativeSelfCheckResult.CreateFailure("MD5 vector mismatch.", core);
 
         byte[] key = Enumerable.Range(1, 16).Select(static x => (byte)x).ToArray();
         byte[] message = Encoding.ASCII.GetBytes("Hello QQWP portable TEA!");
         byte[] encrypted = TeaEncrypt(key, message, Enumerable.Range(11, 9).Select(static x => (byte)x).ToArray());
         if (!TeaDecrypt(key, encrypted).AsSpan().SequenceEqual(message))
-            return NativeSelfCheckResult.Failure("TEA round-trip mismatch.", core);
+            return NativeSelfCheckResult.CreateFailure("TEA round-trip mismatch.", core);
 
         byte[] generator =
         [
@@ -198,7 +198,7 @@ public static class NativeCryptoInterop
             !TryEcdh(privateA, publicB, seed, out _, out byte[] shareA) ||
             !TryEcdh(privateB, publicA, seed, out _, out byte[] shareB) ||
             !shareA.AsSpan().SequenceEqual(shareB))
-            return NativeSelfCheckResult.Failure("ECDH vector mismatch.", core);
+            return NativeSelfCheckResult.CreateFailure("ECDH vector mismatch.", core);
 
         byte[] guid =
         [
@@ -209,7 +209,7 @@ public static class NativeCryptoInterop
         byte[] sub9 = EnergySubcmd(123000, 1734096000, 456000, 100000001, guid, 9);
         byte[] sub15 = EnergySubcmd(123000, 1734096000, 456000, 100000001, guid, 15);
         if (!login.AsSpan().SequenceEqual(sub9) || login.AsSpan().SequenceEqual(sub15))
-            return NativeSelfCheckResult.Failure("Energy subcommand vectors failed.", core);
+            return NativeSelfCheckResult.CreateFailure("Energy subcommand vectors failed.", core);
 
         byte[] state = new byte[256];
         byte[] body = [0x08, 0x01, 0x12, 0x04, (byte)'t', (byte)'e', (byte)'s', (byte)'t'];
@@ -218,11 +218,11 @@ public static class NativeCryptoInterop
             NativeExports.BuildReserve(state, 100000001, body, (uint)body.Length, 123000,
                 1734096005, 456000, reserve, (uint)reserve.Length, out uint reserveLength) == 0 ||
             reserveLength <= 68 || reserveLength > reserve.Length)
-            return NativeSelfCheckResult.Failure("Signer vector failed.", core);
+            return NativeSelfCheckResult.CreateFailure("Signer vector failed.", core);
 
         if (!AbiInfo.HasWebP)
             return requireWebP
-                ? NativeSelfCheckResult.Failure("WebP was requested but this library was built without it.", core)
+                ? NativeSelfCheckResult.CreateFailure("WebP was requested but this library was built without it.", core)
                 : NativeSelfCheckResult.Success(core, NativeWebPCheck.Disabled);
 
         byte[] webp =
@@ -234,7 +234,7 @@ public static class NativeCryptoInterop
         byte[] expectedPixel = [0xC0, 0x80, 0x40, 0xFF];
         if (!TryDecodeWebP(webp, out byte[]? bgra, out uint width, out uint height) ||
             width != 1 || height != 1 || bgra is null || !bgra.AsSpan(0, 4).SequenceEqual(expectedPixel))
-            return NativeSelfCheckResult.Failure("WebP vector mismatch.", core);
+            return NativeSelfCheckResult.CreateFailure("WebP vector mismatch.", core);
         return NativeSelfCheckResult.Success(core, NativeWebPCheck.Passed);
     }
 
@@ -259,7 +259,7 @@ public enum NativeWebPCheck { Disabled, Passed }
 
 public sealed record NativeSelfCheckResult(bool Succeeded, string? Failure, uint CoreChecks, NativeWebPCheck WebPCheck)
 {
-    internal static NativeSelfCheckResult Failure(string message, NativeCoreResults core)
+    internal static NativeSelfCheckResult CreateFailure(string message, NativeCoreResults core)
         => new(false, message, core.Checks, NativeWebPCheck.Disabled);
 
     internal static NativeSelfCheckResult Success(NativeCoreResults core, NativeWebPCheck webp)

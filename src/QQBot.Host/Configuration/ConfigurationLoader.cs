@@ -142,16 +142,16 @@ public static class ConfigurationLoader
                     ReconnectConfiguration retry;
                     if (target is ReverseWebSocketConfiguration ws)
                     {
-                        if (ws.Retry is null) throw new ConfigurationException($"Reverse WebSocket target '{id}' retry cannot be null.");
                         id = ws.Id; url = ws.Url; retry = ws.Retry;
+                        if (ws.Retry is null) throw new ConfigurationException($"Reverse WebSocket target '{id}' retry cannot be null.");
                         if (!new[] { "universal", "api", "events" }.Contains(ws.Mode, StringComparer.OrdinalIgnoreCase))
                             throw new ConfigurationException($"Reverse WebSocket target '{id}' mode must be universal, api, or events.");
                     }
                     else
                     {
                         var post = (HttpPostConfiguration)target;
-                        if (post.Retry is null) throw new ConfigurationException($"HTTP POST target '{id}' retry cannot be null.");
                         id = post.Id; url = post.Url; retry = post.Retry;
+                        if (post.Retry is null) throw new ConfigurationException($"HTTP POST target '{id}' retry cannot be null.");
                     }
                     RequireId(id, "oneBot target id");
                     if (!targetIds.Add(id)) throw new ConfigurationException($"Duplicate OneBot target id '{id}'.");

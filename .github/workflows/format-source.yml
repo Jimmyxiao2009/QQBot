@@ -1,0 +1,35 @@
+name: Apply canonical C# formatting
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: format-main
+  cancel-in-progress: false
+
+jobs:
+  format:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: false
+      - run: dotnet restore QQBot.slnx
+      - run: dotnet format QQBot.slnx --no-restore --severity error
+      - name: Commit formatting
+        run: |
+          git config user.name "QQBot Development Agent"
+          git config user.email "qqbot-agent@localhost"
+          git add -- src tests
+          if ! git diff --cached --quiet; then
+            git commit -m "style: apply canonical C# formatting [skip ci]"
+            git push origin HEAD:main
+          fi

@@ -11,7 +11,7 @@ public sealed record ProtocolMessageKey
         AccountId = accountId ?? throw new ArgumentNullException(nameof(accountId));
         if (!Enum.IsDefined(peerKind))
             throw new ArgumentOutOfRangeException(nameof(peerKind));
-        if (!TryCreate(peerKind, peerId, out var chatId))
+        if (!ChatId.TryCreate(peerKind, peerId, out var chatId))
             throw new ArgumentException("Peer id must be a canonical positive decimal QQ number.", nameof(peerId));
         if (sequence <= 0)
             throw new ArgumentOutOfRangeException(nameof(sequence), "Sequence must be positive.");

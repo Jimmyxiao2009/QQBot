@@ -1,4 +1,5 @@
 using System.Text.Json;
+using QQBot.Desktop.ViewModels;
 using QQBot.Desktop.Services;
 
 namespace QQBot.Desktop.Infrastructure;

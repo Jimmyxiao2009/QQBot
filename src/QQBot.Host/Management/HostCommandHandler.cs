@@ -36,8 +36,9 @@ public sealed class HostCommandHandler : IManagementCommandHandler
                     message = challenge.Message, qrCodePngBase64 = challenge.QrCodePng is null ? null : Convert.ToBase64String(challenge.QrCodePng)
                 });
             case "accounts.logout":
-                await _runtime.LogoutAsync(RequiredString(p, "accountId"), ct);
-                return JsonSerializer.SerializeToElement(new { stopped = true });
+                var logoutId = RequiredString(p, "accountId");
+                await _runtime.LogoutAsync(logoutId, ct);
+                return JsonSerializer.SerializeToElement(new { stopped = true, credentialsDeleted = true });
             case "accounts.reconnect":
                 await _runtime.ReconnectAsync(RequiredString(p, "accountId"), ct);
                 return JsonSerializer.SerializeToElement(new { accepted = true });
@@ -106,6 +107,7 @@ public sealed class HostCommandHandler : IManagementCommandHandler
         });
         await _runtime.AccountStore.DeleteAsync(AccountId.Create(id), ct);
         await _runtime.Credentials.DeleteAsync(id, "login-session", ct);
+        await _runtime.Credentials.DeleteAsync(id, "qqbot.classic.tickets.v1", ct);
         return JsonSerializer.SerializeToElement(new { removed = true });
     }
 

@@ -39,16 +39,19 @@ public sealed record OneBotResponse
     public static OneBotResponse Async(JsonElement? echo = null, bool hasEcho = false) =>
         Ok(null, echo, "async", hasEcho);
 
-    public static OneBotResponse Fail(int retcode, string wording, JsonElement? echo = null, bool hasEcho = false) => new()
+    public static OneBotResponse Fail(int retcode, string wording, JsonElement? echo = null, bool hasEcho = false)
     {
         if (retcode is 0 or 1) throw new ArgumentOutOfRangeException(nameof(retcode), "Failure retcode cannot be 0 (ok) or 1 (async).");
-        Status = "failed",
-        Retcode = retcode,
-        Data = null,
-        Wording = string.IsNullOrWhiteSpace(wording) ? "OneBot operation failed" : wording,
-        Echo = echo,
-        HasEcho = hasEcho
-    };
+        return new OneBotResponse
+        {
+            Status = "failed",
+            Retcode = retcode,
+            Data = null,
+            Wording = string.IsNullOrWhiteSpace(wording) ? "OneBot operation failed" : wording,
+            Echo = echo,
+            HasEcho = hasEcho
+        };
+    }
 
     public JsonElement ToJsonElement()
     {

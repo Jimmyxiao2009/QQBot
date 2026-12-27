@@ -1,13 +1,217 @@
-name: Draft release artifacts
+name: Release
+
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Git tag to build and publish
+        required: true
+        default: v0.1.0-alpha.1
+        type: string
+
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
 jobs:
-  notice:
-    runs-on: ubuntu-24.04
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, runner: windows-2025, label: Windows x64, cmake_arch: x64 }
+          - { rid: win-arm64, runner: windows-11-arm, label: Windows ARM64, cmake_arch: ARM64 }
+          - { rid: linux-x64, runner: ubuntu-26.04, label: Linux x64, cmake_arch: '' }
+          - { rid: linux-arm64, runner: ubuntu-26.04-arm, label: Linux ARM64, cmake_arch: '' }
+          - { rid: osx-x64, runner: macos-15-intel, label: macOS x64, cmake_arch: '' }
+          - { rid: osx-arm64, runner: macos-15, label: macOS ARM64, cmake_arch: '' }
     steps:
-      - name: Signing and publication status
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - name: Verify checkout is the requested existing tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          echo "Artifacts are unsigned. No public release is performed by this workflow."
-          echo "Use CI artifacts after review. Publishing requires separate explicit authorization and signing configuration."
+          test "$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")" = "$(git rev-parse HEAD)"
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          cache: false
+      - name: Configure native library
+        shell: bash
+        run: |
+          install_prefix="$PWD/artifacts/native/${{ matrix.rid }}"
+          if [[ "${{ matrix.rid }}" == win-* ]]; then install_prefix="$(cygpath -w "$install_prefix")"; fi
+          cmake -S src/QQBot.Native -B artifacts/native-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$install_prefix" -DCMAKE_INSTALL_BINDIR=bin -DCMAKE_INSTALL_LIBDIR=lib -DQQWP_WITH_WEBP=OFF ${{ matrix.cmake_arch != '' && format('-A {0}', matrix.cmake_arch) || '' }}
+      - name: Build native library
+        shell: bash
+        run: cmake --build artifacts/native-build --config Release --parallel
+      - name: Run native vectors
+        shell: bash
+        run: ctest --test-dir artifacts/native-build -C Release --output-on-failure
+      - name: Install native library
+        shell: bash
+        run: cmake --install artifacts/native-build --config Release
+      - name: Export native path
+        shell: bash
+        run: |
+          if [[ "${{ matrix.rid }}" == win-* ]]; then
+            native_path="$(cygpath -w "$PWD/artifacts/native/${{ matrix.rid }}/bin/qqwp_native.dll")"
+            echo "QQWP_NATIVE_LIBRARY=$native_path" >> "$GITHUB_ENV"
+          elif [[ "${{ matrix.rid }}" == osx-* ]]; then
+            echo "QQWP_NATIVE_LIBRARY=$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.dylib" >> "$GITHUB_ENV"
+          else
+            echo "QQWP_NATIVE_LIBRARY=$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.so" >> "$GITHUB_ENV"
+          fi
+      - name: Restore and build full solution
+        shell: bash
+        run: dotnet build QQBot.slnx --configuration Release
+      - name: Test full solution with real native ABI
+        shell: bash
+        env:
+          QQWP_REQUIRE_NATIVE: '1'
+        run: dotnet test QQBot.slnx --configuration Release --no-build --logger trx --logger "console;verbosity=normal"
+      - name: Publish self-contained Headless
+        shell: bash
+        run: dotnet publish src/QQBot.Cli/QQBot.Cli.csproj --configuration Release --runtime "${{ matrix.rid }}" --self-contained true --output artifacts/publish/headless
+      - name: Publish self-contained Desktop
+        shell: bash
+        run: dotnet publish src/QQBot.Desktop/QQBot.Desktop.csproj --configuration Release --runtime "${{ matrix.rid }}" --self-contained true --output artifacts/publish/desktop
+      - name: Package Headless and Desktop
+        shell: bash
+        run: |
+          if [[ "${{ matrix.rid }}" == win-* ]]; then native="$PWD/artifacts/native/${{ matrix.rid }}/bin/qqwp_native.dll";
+          elif [[ "${{ matrix.rid }}" == osx-* ]]; then native="$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.dylib";
+          else native="$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.so"; fi
+          bash scripts/package.sh "${{ matrix.rid }}" headless "$PWD/artifacts/publish/headless" "$native"
+          bash scripts/package.sh "${{ matrix.rid }}" desktop "$PWD/artifacts/publish/desktop" "$native"
+      - name: Smoke-test packaged Headless version and doctor
+        shell: bash
+        run: |
+          set -euo pipefail
+          headless="artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot"
+          if [[ "${{ matrix.rid }}" == win-* ]]; then headless="${headless}.exe"; fi
+          data_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$data_dir"' EXIT
+          env -u QQWP_NATIVE_LIBRARY "$headless" version
+          doctor_json="$(env -u QQWP_NATIVE_LIBRARY "$headless" doctor --data-dir "$data_dir" --json)"
+          printf '%s\n' "$doctor_json"
+          for expected in '"status":"ok"' '"storageWritable":true' '"available":true' '"selfCheckPassed":true'; do
+            grep -Fq "$expected" <<< "$doctor_json"
+          done
+          grep -Eq '"coreChecks":[1-9][0-9]*' <<< "$doctor_json"
+      - name: Build, run, and save Linux Docker image
+        if: startsWith(matrix.rid, 'linux-')
+        shell: bash
+        run: |
+          set -euo pipefail
+          platform=linux/amd64
+          if [[ "${{ matrix.rid }}" == linux-arm64 ]]; then platform=linux/arm64; fi
+          docker build --platform "$platform" --build-arg QQBOT_ARTIFACT_DIR="artifacts/stage/qqbot-headless-${{ matrix.rid }}" -t "qqbot:release-${{ matrix.rid }}" .
+          docker run --rm --platform "$platform" "qqbot:release-${{ matrix.rid }}" version
+          doctor_json="$(docker run --rm --platform "$platform" "qqbot:release-${{ matrix.rid }}" doctor --data-dir /data --json)"
+          printf '%s\n' "$doctor_json"
+          grep -Fq '"status":"ok"' <<< "$doctor_json"
+          grep -Fq '"selfCheckPassed":true' <<< "$doctor_json"
+          docker save "qqbot:release-${{ matrix.rid }}" -o "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar"
+      - name: Stage per-RID release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="artifacts/release-assets/${{ matrix.rid }}"
+          mkdir -p "$output"
+          cp artifacts/packages/qqbot-headless-${{ matrix.rid }}.* "$output/"
+          cp artifacts/packages/qqbot-desktop-${{ matrix.rid }}.* "$output/"
+          if [[ "${{ matrix.rid }}" == linux-* ]]; then
+            cp "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar" "$output/"
+          fi
+      - name: Upload per-RID release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qqbot-release-${{ matrix.rid }}
+          path: artifacts/release-assets/${{ matrix.rid }}/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish prerelease
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: true
+      - name: Verify checkout is the requested existing tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          test "$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")" = "$(git rev-parse HEAD)"
+      - name: Test shipped user-space supervision
+        shell: bash
+        run: bash tests/test-user-space-supervision.sh
+      - name: Download all six per-RID artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: qqbot-release-*
+          path: artifacts/download
+          merge-multiple: false
+      - name: Assemble assets, checksums, and build information
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_REPOSITORY: ${{ github.repository }}
+          RELEASE_RUN_ID: ${{ github.run_id }}
+          RELEASE_SERVER_URL: ${{ github.server_url }}
+        run: |
+          commit="$(git rev-parse HEAD)"
+          bash scripts/release-assets.sh \
+            "$RELEASE_TAG" "$RELEASE_REPOSITORY" "$commit" \
+            "$RELEASE_RUN_ID" "$RELEASE_SERVER_URL" \
+            artifacts/download artifacts/release-assets
+      - name: Create draft prerelease
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$(git rev-parse HEAD)" \
+            --title "QQBot $RELEASE_TAG" \
+            --notes-file CHANGELOG.md \
+            --draft --prerelease
+      - name: Upload every release asset to draft
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t assets < <(printf '%s\n' artifacts/release-assets/* | LC_ALL=C sort)
+          test "${#assets[@]}" -gt 0
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Publish verified draft as a prerelease
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --jq '.isDraft == true and .isPrerelease == true' > "$RUNNER_TEMP/release-metadata.txt"
+          grep -Fxq true "$RUNNER_TEMP/release-metadata.txt"
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease

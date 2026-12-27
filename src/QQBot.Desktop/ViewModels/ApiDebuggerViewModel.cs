@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Text.Json;
+using System.Threading.Channels;
 using Avalonia.Threading;
 using QQBot.Desktop.Infrastructure;
 using QQBot.Desktop.Services;

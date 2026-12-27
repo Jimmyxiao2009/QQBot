@@ -39,7 +39,7 @@ public sealed class AccountStateMachine
         [AccountState.Faulted] = [AccountState.Connecting, AccountState.AwaitingScan, AccountState.Offline, AccountState.Stopping]
     };
 
-    private AccountState _state = AccountState.Created;
+    private int _state = (int)AccountState.Created;
     private long _version;
     private readonly object _sync = new();
 
@@ -47,10 +47,10 @@ public sealed class AccountStateMachine
     {
         if (!Enum.IsDefined(initialState))
             throw new ArgumentOutOfRangeException(nameof(initialState));
-        _state = initialState;
+        _state = (int)initialState;
     }
 
-    public AccountState State => Volatile.Read(ref _state);
+    public AccountState State => (AccountState)Volatile.Read(ref _state);
     public long Version => Interlocked.Read(ref _version);
 
     /// <summary>Handlers run synchronously under the transition lock and must not reenter or block.</summary>
@@ -66,7 +66,7 @@ public sealed class AccountStateMachine
         {
             if (!Enum.IsDefined(next))
                 throw new ArgumentOutOfRangeException(nameof(next));
-            var previous = Volatile.Read(ref _state);
+            var previous = (AccountState)Volatile.Read(ref _state);
             if (expected is { } expectedState && expectedState != previous)
                 return false;
             if (previous == next)
@@ -76,7 +76,7 @@ public sealed class AccountStateMachine
             }
             if (!Allowed.TryGetValue(previous, out var allowed) || !allowed.Contains(next))
                 return false;
-            _state = next;
+            Volatile.Write(ref _state, (int)next);
             var version = ++_version;
             transition = new AccountStateTransition(previous, next, version);
             StateChanged?.Invoke(this, transition);

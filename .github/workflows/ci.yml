@@ -35,7 +35,7 @@ jobs:
       - name: Build
         run: dotnet build QQBot.slnx --configuration Release --no-restore
       - name: Test managed projects
-        run: dotnet test tests/QQBot.Core.Tests/QQBot.Core.Tests.csproj --configuration Release --no-build --logger trx --logger "console;verbosity=normal"
+        run: dotnet test QQBot.slnx --configuration Release --no-build --logger trx --logger "console;verbosity=normal"
       - name: Dependency vulnerability audit
         run: dotnet list package --vulnerable --include-transitive
       - uses: gitleaks/gitleaks-action@v2
@@ -52,7 +52,7 @@ jobs:
         include:
           - { rid: win-x64, runner: windows-2025, label: Windows x64, cmake_arch: x64 }
           - { rid: win-arm64, runner: windows-11-arm, label: Windows ARM64, cmake_arch: ARM64 }
-          - { rid: linux-x64, runner: ubuntu-24.04, label: Linux x64, cmake_arch: '' }
+          - { rid: linux-x64, runner: ubuntu-26.04, label: Linux x64, cmake_arch: '' }
           - { rid: linux-arm64, runner: ubuntu-24.04-arm, label: Linux ARM64, cmake_arch: '' }
           - { rid: osx-x64, runner: macos-15-intel, label: macOS x64, cmake_arch: '' }
           - { rid: osx-arm64, runner: macos-15, label: macOS ARM64, cmake_arch: '' }
@@ -105,9 +105,12 @@ jobs:
       - name: Headless smoke test
         shell: bash
         run: |
-          if [[ "${{ matrix.rid }}" == win-* ]]; then artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot.exe version;
-          elif [[ "${{ matrix.rid }}" == osx-* ]]; then artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot version;
-          else artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot version; fi
+          if [[ "${{ matrix.rid }}" == win-* ]]; then exe=artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot.exe;
+          else exe=artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot; fi
+          "$exe" version
+          "$exe" doctor --data-dir "$RUNNER_TEMP/qqbot-doctor-${{ matrix.rid }}"
+          "$exe" config validate --config config.example.json --data-dir "$RUNNER_TEMP/qqbot-config-${{ matrix.rid }}"
+          if [[ "${{ matrix.rid }}" == linux-* ]]; then bash tests/test-user-space-supervision.sh; fi
       - name: Build Docker image without publishing
         if: startsWith(matrix.rid, 'linux-')
         shell: bash

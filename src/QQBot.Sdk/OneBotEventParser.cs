@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.Json;
 using QQBot.Sdk.Models;
 
@@ -17,7 +18,9 @@ public static class OneBotEventParser
     {
         try
         {
-            using JsonDocument document = JsonDocument.Parse(utf8Json);
+            // JsonDocument accepts a ReadOnlySequence<byte>, not a ReadOnlySpan<byte>.
+            // Materialize a single-segment sequence while preserving the span-based API.
+            using JsonDocument document = JsonDocument.Parse(new ReadOnlySequence<byte>(utf8Json.ToArray()));
             return Parse(document.RootElement);
         }
         catch (JsonException ex)
@@ -30,7 +33,7 @@ public static class OneBotEventParser
     /// <exception cref="OneBotProtocolException">The JSON or a required field is invalid.</exception>
     public static OneBotEvent Parse(string json)
     {
-        ArgumentException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(json);
         try
         {
             using JsonDocument document = JsonDocument.Parse(json);
@@ -63,9 +66,14 @@ public static class OneBotEventParser
         }
 
         if (!json.TryGetProperty("post_type", out JsonElement postType)
-            || postType.ValueKind != JsonValueKind.String
-            || !postType.TryGetString(out string? category)
-            || !PostTypes.Contains(category))
+            || postType.ValueKind != JsonValueKind.String)
+        {
+            throw new OneBotProtocolException(
+                "An OneBot event requires 'post_type' to be message, notice, request, or meta_event.");
+        }
+
+        string? category = postType.GetString();
+        if (category is null || !PostTypes.Contains(category))
         {
             throw new OneBotProtocolException(
                 "An OneBot event requires 'post_type' to be message, notice, request, or meta_event.");

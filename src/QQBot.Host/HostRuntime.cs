@@ -281,7 +281,13 @@ public sealed class HostRuntime : IAsyncDisposable
             return new QQBot.Core.State.LoginChallenge { AccountId = AccountId.Create(id), Stage = QQBot.Core.State.LoginStage.Online, Message = "Account is already online." };
         return await supervisor.BeginLoginAsync(ct);
     }
-    public Task LogoutAsync(string id, CancellationToken cancellationToken = default) => GetSupervisor(id).StopAsync().WaitAsync(cancellationToken);
+    public async Task LogoutAsync(string id, CancellationToken cancellationToken = default)
+    {
+        await GetSupervisor(id).StopAsync().WaitAsync(cancellationToken);
+        // Host intentionally does not depend on the Protocol assembly. Keep this
+        // versioned key synchronized with SecureTicketStore.CredentialName.
+        await Credentials.DeleteAsync(id, "qqbot.classic.tickets.v1", cancellationToken);
+    }
     public async Task ReconnectAsync(string id, CancellationToken ct) => await GetSupervisor(id).ReconnectAsync(ct);
     private AccountSupervisor GetSupervisor(string id) => _supervisors.TryGetValue(id, out var supervisor) ? supervisor : throw new InvalidOperationException("Account not found.");
     internal void ConfigurationLoaderValidationAndPersist() => new AtomicConfigurationWriter().Write(Configuration, ConfigPath);

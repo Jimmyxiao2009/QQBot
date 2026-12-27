@@ -39,10 +39,10 @@
       <Border Classes="card" Grid.Column="0" Margin="0,0,8,8">
         <StackPanel Spacing="8">
           <TextBlock Classes="section" Text="{DynamicResource Add}" />
-          <TextBox Text="{Binding NewId, Mode=TwoWay}" Watermark="{DynamicResource AccountId}" />
-          <TextBox Text="{Binding NewDisplayName, Mode=TwoWay}" Watermark="{DynamicResource DisplayName}" />
-          <TextBox Text="{Binding NewUin, Mode=TwoWay}" Watermark="{DynamicResource Uin}" />
-          <PasswordBox x:Name="CredentialBox" PasswordChanged="Credential_PasswordChanged" Watermark="{DynamicResource WriteOnlySecret}" />
+          <TextBox Text="{Binding NewId, Mode=TwoWay}" PlaceholderText="{DynamicResource AccountId}" />
+          <TextBox Text="{Binding NewDisplayName, Mode=TwoWay}" PlaceholderText="{DynamicResource DisplayName}" />
+          <TextBox Text="{Binding NewUin, Mode=TwoWay}" PlaceholderText="{DynamicResource Uin}" />
+          <TextBox x:Name="CredentialBox" PasswordChar="●" TextChanged="Credential_PasswordChanged" PlaceholderText="{DynamicResource WriteOnlySecret}" />
           <CheckBox Content="{DynamicResource Enabled}" IsChecked="{Binding NewEnabled, Mode=TwoWay}" />
           <Button Content="{DynamicResource Add}" Command="{Binding AddCommand}" HorizontalAlignment="Left" />
         </StackPanel>

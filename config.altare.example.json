@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "accounts": [
+    {
+      "id": "qq-test",
+      "displayName": "Authorized test account",
+      "enabled": true,
+      "autoReconnect": true,
+      "reconnect": {
+        "initialDelayMs": 1000,
+        "maxDelayMs": 60000,
+        "multiplier": 2,
+        "maxAttempts": 0,
+        "jitter": 0.2
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "onebot-main",
+      "accountId": "qq-test",
+      "kind": "onebot",
+      "enabled": true,
+      "oneBot": {
+        "forward": {
+          "enabled": true,
+          "listen": "http://127.0.0.1:5700",
+          "allowRemote": false,
+          "maxMessageBytes": 1048576
+        },
+        "reverseWebSockets": [],
+        "httpPost": []
+      }
+    },
+    {
+      "id": "qqwp-main",
+      "accountId": "qq-test",
+      "kind": "qqwp",
+      "enabled": true,
+      "qqwp": {
+        "gateway": "msfwifi.3g.qq.com:8080",
+        "enableMediaHighway": true
+      }
+    }
+  ],
+  "management": {
+    "listen": "pipe:qqbot",
+    "tokenFile": "./management.token",
+    "maxFrameBytes": 1048576,
+    "idleTimeoutSeconds": 300,
+    "maxClients": 32
+  },
+  "security": {
+    "credentialStore": "linux-keyfile",
+    "allowHeadlessKeyFile": true
+  },
+  "resources": {
+    "allowedRoots": [],
+    "allowBase64": true,
+    "allowHttpsUrls": true,
+    "maxBytes": 10485760,
+    "timeoutSeconds": 15,
+    "maxRedirects": 3
+  },
+  "logging": {
+    "directory": "./logs",
+    "maxFileBytes": 1048576,
+    "retainedFiles": 5,
+    "includeMessageBodies": false
+  }
+}

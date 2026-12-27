@@ -24,7 +24,7 @@
             <StackPanel Margin="0,0,6,0" Spacing="4"><TextBlock Text="{DynamicResource Host}" Classes="muted" /><TextBox Text="{Binding Host, Mode=TwoWay}" /></StackPanel>
             <StackPanel Grid.Column="1" Spacing="4"><TextBlock Text="{DynamicResource Port}" Classes="muted" /><TextBox Text="{Binding Port, Mode=TwoWay}" /></StackPanel>
           </Grid>
-          <TextBox Text="{Binding UnixSocket, Mode=TwoWay}" Watermark="{DynamicResource UnixSocket}" />
+          <TextBox Text="{Binding UnixSocket, Mode=TwoWay}" PlaceholderText="{DynamicResource UnixSocket}" />
           <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{DynamicResource TimeoutSeconds}" VerticalAlignment="Center" /><TextBox Width="80" Text="{Binding TimeoutSeconds, Mode=TwoWay}" /></StackPanel>
           <TextBlock Text="{DynamicResource TokenStatus}" Classes="muted" />
         </StackPanel>

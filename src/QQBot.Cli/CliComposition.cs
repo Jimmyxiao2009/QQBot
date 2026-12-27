@@ -92,7 +92,8 @@ public sealed class CliComposition : IDisposable
         {
             var protocol = GetProtocol(runtime, id);
             var ids = new MessageIdStore(_messageDatabase.Value);
-            var projector = new OneBotEventProjector(protocol, id, ids, _resources, onError: exception =>
+            var projector = new OneBotEventProjector(protocol, id, ids, _resources, capacity: 1024,
+                deduplicationWindow: 4096, onError: exception =>
                 runtime.Log.Write("error", "onebot.event", "OneBot event projection failed; the event was isolated.",
                     new() { ["account"] = id.Value, ["error"] = exception.Message }));
             var queue = new BoundedOneBotBackgroundQueue(runtime.Log);

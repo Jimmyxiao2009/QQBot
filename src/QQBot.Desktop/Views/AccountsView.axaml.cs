@@ -21,13 +21,13 @@ public partial class AccountsView : UserControl
     private void OnCredentialChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AccountsViewModel.Credential) && _subscribed?.Credential.Length == 0 &&
-            this.FindControl<PasswordBox>("CredentialBox") is { } box)
-            box.Password = string.Empty;
+            this.FindControl<TextBox>("CredentialBox") is { } box)
+            box.Text = string.Empty;
     }
 
     private void Credential_PasswordChanged(object? sender, EventArgs e)
     {
-        if (DataContext is AccountsViewModel viewModel && sender is PasswordBox box)
-            viewModel.Credential = box.Password;
+        if (DataContext is AccountsViewModel viewModel && sender is TextBox box)
+            viewModel.Credential = box.Text ?? string.Empty;
     }
 }

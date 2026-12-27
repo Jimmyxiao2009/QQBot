@@ -18,9 +18,22 @@ cp -a "$publish/." "$stage/"
 cp "$native" "$stage/"
 cp LICENSE "$stage/"
 cp README.md "$stage/"
+cp config.example.json "$stage/"
+cp config.altare.example.json "$stage/"
+cp THIRD-PARTY-NOTICES.md "$stage/"
+mkdir -p "$stage/docs" "$stage/deploy" "$stage/scripts"
+cp docs/DEPLOYMENT.md docs/ONEBOT-COMPATIBILITY.md "$stage/docs/"
+cp deploy/qqbot.service "$stage/deploy/"
+if [[ "$kind" == headless ]]; then
+  cp scripts/qqbotctl.sh scripts/qqbot-supervise.sh "$stage/scripts/"
+fi
 
 case "$kind" in
   headless)
+    if compgen -G "$stage/Avalonia*.dll" >/dev/null || compgen -G "$stage/QQBot.Desktop*" >/dev/null; then
+      echo "Headless package unexpectedly contains Desktop/Avalonia runtime files" >&2
+      exit 1
+    fi
     if [[ "$rid" == osx-* ]]; then
       rm -f "$stage/QQBot.Desktop" "$stage/QQBot.Desktop.dll" 2>/dev/null || true
     fi
@@ -60,11 +73,13 @@ fi
 
 checksum_file() {
   local file="$1"
+  (cd "$output" && \
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$file" > "$file.sha256"
+    sha256sum "$(basename "$file")" > "$(basename "$file").sha256"
   else
-    shasum -a 256 "$file" > "$file.sha256"
+    shasum -a 256 "$(basename "$file")" > "$(basename "$file").sha256"
   fi
+  )
 }
 
 if [[ -f "${output}/${name}.tar.gz" ]]; then

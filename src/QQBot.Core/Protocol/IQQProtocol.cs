@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using QQBot.Core.Events;
 using QQBot.Core.Identity;
@@ -17,7 +16,7 @@ public interface IQQProtocol
     Task StartAsync(CancellationToken cancellationToken = default);
     Task StopAsync(CancellationToken cancellationToken = default);
     Task<LoginChallenge> BeginLoginAsync(CancellationToken cancellationToken = default);
-    IAsyncEnumerable<LoginChallenge> ObserveLoginChallengesAsync([EnumeratorCancellation] CancellationToken cancellationToken = default);
+    IAsyncEnumerable<LoginChallenge> ObserveLoginChallengesAsync(CancellationToken cancellationToken = default);
 
     Task<AccountProfile> GetAccountAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<FriendContact>> GetFriendsAsync(CancellationToken cancellationToken = default);
