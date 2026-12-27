@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using QQBot.OneBot.Api;
 using QQBot.OneBot.Operations;
 using Xunit;
 
@@ -28,7 +29,7 @@ public sealed class DispatcherTests
     [Fact]
     public async Task DispatcherUnavailable_DefaultOperationsFailForEveryActionWithoutFakeData()
     {
-        var dispatcher = new OneBotApiDispatcher(new UnsupportedOneBotOperations());
+        var dispatcher = new OneBotApiDispatcher(new DefaultUnsupportedOperations());
         foreach (var (action, parameters) in OneBotTestData.MinimalParams)
         {
             var response = await dispatcher.HandleAsync(Request(action, parameters));
@@ -528,6 +529,12 @@ public sealed class RequestParserTests
 
 public sealed class ResponseEnvelopeTests
 {
+    private static JsonElement Json(string text)
+    {
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
     [Fact]
     public void OkSerializesAllRequiredFieldsAndOmitsAbsentEcho()
     {
@@ -630,4 +637,8 @@ public sealed class ResponseEnvelopeTests
         Assert.Equal(1400, exception.Retcode);
         Assert.Same(inner, exception.InnerException);
     }
+}
+
+private sealed class DefaultUnsupportedOperations : UnsupportedOneBotOperations
+{
 }

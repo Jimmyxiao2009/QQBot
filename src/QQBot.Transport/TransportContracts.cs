@@ -139,7 +139,11 @@ public static class OneBotWire
             if (response.Data is { } data) writer.WriteRawValue(data.GetRawText());
             else writer.WriteNullValue();
             if (!string.IsNullOrEmpty(response.Wording)) writer.WriteString("wording", response.Wording);
-            if (response.Echo is { } echo) writer.WritePropertyName("echo"), writer.WriteRawValue(echo.GetRawText());
+            if (response.Echo is { } echo)
+            {
+                writer.WritePropertyName("echo");
+                writer.WriteRawValue(echo.GetRawText());
+            }
             writer.WriteEndObject();
         }
         return stream.ToArray();

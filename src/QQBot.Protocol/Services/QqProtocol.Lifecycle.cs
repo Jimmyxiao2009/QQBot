@@ -5,7 +5,7 @@ using QQBot.Core.State;
 using QQBot.Protocol.Login;
 using QQBot.Protocol.Network;
 
-namespace QQBot.Protocol.Services;
+namespace QQBot.Protocol;
 
 public sealed partial class QqProtocol
 {

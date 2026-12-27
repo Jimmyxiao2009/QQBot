@@ -12,7 +12,7 @@ public sealed class ConnectionsViewModel : PageViewModel
     public ConnectionEdit Editor { get; private set; } = NewEditor();
     public ConnectionEdit? SelectedConnection { get; set; }
     public static IReadOnlyList<string> TransportKinds { get; } = ["http", "forward", "reverse", "post"];
-    public AsyncRelayCommand NewCommand { get; }
+    public RelayCommand NewCommand { get; }
     public AsyncRelayCommand SaveCommand { get; }
     public RelayCommand LifecycleCommand { get; }
     public RelayCommand EditCommand { get; }
@@ -21,7 +21,7 @@ public sealed class ConnectionsViewModel : PageViewModel
     {
         Accounts = accounts;
         accounts.Items.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(SyncAccounts);
-        NewCommand = new(() => { Editor = NewEditor(); }, () => !IsBusy);
+        NewCommand = new RelayCommand(() => { Editor = NewEditor(); }, () => !IsBusy);
         SaveCommand = new AsyncRelayCommand(
             () => RunAsync(async () =>
             {

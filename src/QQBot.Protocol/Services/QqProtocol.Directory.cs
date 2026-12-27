@@ -2,8 +2,9 @@ using QQBot.Core.Identity;
 using QQBot.Core.Models;
 using QQBot.Core.Protocol;
 using QQBot.Protocol.Network;
+using QQBot.Protocol.Services;
 
-namespace QQBot.Protocol.Services;
+namespace QQBot.Protocol;
 
 public sealed partial class QqProtocol
 {

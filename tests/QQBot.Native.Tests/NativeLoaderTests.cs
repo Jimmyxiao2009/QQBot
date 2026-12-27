@@ -9,7 +9,7 @@ public sealed class NativeLoaderTests
     public void ProbePlanUsesPlatformNamesAndRidDirectories()
     {
         string root = Path.GetPathRoot(Environment.CurrentDirectory)!;
-        string[] paths = NativeProbePlan.CandidatePaths(
+        string[] paths = NativeLoader.CandidatePaths(
             [root], OSPlatform.Linux, "x64", "linux-x64", null).ToArray();
 
         Assert.Contains(Path.Combine(root, "libqqwp_native.so"), paths);
@@ -22,9 +22,9 @@ public sealed class NativeLoaderTests
     public void ProbePlanSupportsAllRequestedPlatformNames()
     {
         string root = Path.GetPathRoot(Environment.CurrentDirectory)!;
-        string[] windows = NativeProbePlan.CandidatePaths(
+        string[] windows = NativeLoader.CandidatePaths(
             [root], OSPlatform.Windows, "x64", "win-x64", null).ToArray();
-        string[] mac = NativeProbePlan.CandidatePaths(
+        string[] mac = NativeLoader.CandidatePaths(
             [root], OSPlatform.OSX, "arm64", "osx-arm64", null).ToArray();
 
         Assert.Contains(Path.Combine(root, "qqwp_native.dll"), windows);
@@ -38,7 +38,7 @@ public sealed class NativeLoaderTests
     {
         string root = Path.GetPathRoot(Environment.CurrentDirectory)!;
         string explicitPath = Path.Combine(root, "custom", "libqqwp_native.so");
-        string first = NativeProbePlan.CandidatePaths(
+        string first = NativeLoader.CandidatePaths(
             [root], OSPlatform.Linux, "x64", "linux-x64", explicitPath).First();
         Assert.Equal(Path.GetFullPath(explicitPath), first);
     }

@@ -3,7 +3,7 @@ using System.Text;
 using QQBot.Core.Events;
 using QQBot.Core.Models;
 
-namespace QQBot.Protocol.Services;
+namespace QQBot.Protocol;
 
 public sealed partial class QqProtocol
 {
