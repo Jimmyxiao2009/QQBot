@@ -22,7 +22,7 @@ pid_is_expected() {
   # A numeric PID alone is not proof of ownership: stale files can be reused.
   while IFS= read -r -d '' arg; do
     [[ "$arg" == "$expected" ]] && return 0
-  done < "/proc/$pid/cmdline"
+  done 2>/dev/null < "/proc/$pid/cmdline"
   return 1
 }
 owned_pid() {
