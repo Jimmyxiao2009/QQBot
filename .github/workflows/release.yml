@@ -112,17 +112,20 @@ jobs:
       - name: Build, run, and save Linux Docker image
         if: startsWith(matrix.rid, 'linux-')
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           platform=linux/amd64
           if [[ "${{ matrix.rid }}" == linux-arm64 ]]; then platform=linux/arm64; fi
-          docker build --platform "$platform" --build-arg QQBOT_ARTIFACT_DIR="artifacts/stage/qqbot-headless-${{ matrix.rid }}" -t "qqbot:release-${{ matrix.rid }}" .
-          docker run --rm --platform "$platform" "qqbot:release-${{ matrix.rid }}" version
-          doctor_json="$(docker run --rm --platform "$platform" "qqbot:release-${{ matrix.rid }}" doctor --data-dir /data --json)"
+          image="qqbot:${RELEASE_TAG#v}-${{ matrix.rid }}"
+          docker build --platform "$platform" --build-arg QQBOT_ARTIFACT_DIR="artifacts/stage/qqbot-headless-${{ matrix.rid }}" -t "$image" .
+          docker run --rm --platform "$platform" "$image" version
+          doctor_json="$(docker run --rm --platform "$platform" "$image" doctor --data-dir /data --json)"
           printf '%s\n' "$doctor_json"
           grep -Fq '"status":"ok"' <<< "$doctor_json"
           grep -Fq '"selfCheckPassed":true' <<< "$doctor_json"
-          docker save "qqbot:release-${{ matrix.rid }}" -o "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar"
+          docker save "$image" -o "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar"
       - name: Stage per-RID release artifact
         shell: bash
         run: |

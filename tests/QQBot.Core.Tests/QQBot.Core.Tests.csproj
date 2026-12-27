@@ -5,7 +5,6 @@
     <RootNamespace>QQBot.Core.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Using Include="QQBot.Core.Storage" />
     <ProjectReference Include="../../src/QQBot.Core/QQBot.Core.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Microsoft.Data.Sqlite" />

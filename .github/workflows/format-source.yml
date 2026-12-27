@@ -22,7 +22,7 @@ jobs:
         with:
           global-json-file: global.json
           cache: false
-      - run: dotnet restore QQBot.slnx
+      - run: dotnet restore QQBot.slnx --verbosity minimal
       - run: dotnet format QQBot.slnx --no-restore --severity error
       - name: Commit formatting
         run: |
