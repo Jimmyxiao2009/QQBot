@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net.Sockets;
 using System.Threading.Channels;
@@ -41,6 +42,8 @@ public interface ISsoTransport : IAsyncDisposable
     void StartHeartbeat();
     void StopHeartbeat();
     void ForceDisconnect(Exception exception);
+    event Action<SsoReply>? PushReceived;
+    event Action<Exception>? Disconnected;
 }
 
 /// <summary>

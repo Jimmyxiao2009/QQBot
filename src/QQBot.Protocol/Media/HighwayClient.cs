@@ -203,8 +203,8 @@ public sealed class HighwayClient
         byte[] header = new byte[9];
         await ReadExactlyAsync(stream, header, cancellationToken).ConfigureAwait(false);
         if (header[0] != 0x28) throw new InvalidDataException("Invalid Highway response start marker.");
-        uint headLength = System.Buffers.BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(1, 4));
-        uint bodyLength = System.Buffers.BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(5, 4));
+        uint headLength = new ByteReader(header, 1, 4).U32();
+        uint bodyLength = new ByteReader(header, 5, 4).U32();
         if (headLength > MaximumResponseBytes || bodyLength > MaximumResponseBytes)
             throw new InvalidDataException("Highway response exceeds the size limit.");
         byte[] head = new byte[headLength];
@@ -266,8 +266,8 @@ public sealed class HighwayClient
     {
         if (!IPAddress.TryParse(endpoint.Host, out IPAddress? address) ||
             !SafeHttpUriPolicy.IsPublicAddress(address))
-            throw new ArgumentException("Highway endpoints must be public literal IP addresses; DNS names are not accepted.", nameof(endpoints));
+            throw new ArgumentException("Highway endpoints must be public literal IP addresses; DNS names are not accepted.", nameof(endpoint));
         if (endpoint.Port is <= 0 or > 65535)
-            throw new ArgumentOutOfRangeException(nameof(endpoints));
+            throw new ArgumentOutOfRangeException(nameof(endpoint));
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using QQBot.Protocol.Messaging;
+using QQBot.Protocol.Wire;
 
 namespace QQBot.Protocol.Sync
 {

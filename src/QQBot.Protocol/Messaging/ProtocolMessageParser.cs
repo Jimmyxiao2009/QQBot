@@ -173,7 +173,7 @@ public sealed class ProtocolMessageParser
                     }
                     else if (ef.Tag == 12 && ef.WireType == 2)
                     {
-                        string xml = TryDecompressCardPayload(PbReader.GetBytes(ef.BytesValue, 1));
+                        string? xml = TryDecompressCardPayload(PbReader.GetBytes(ef.BytesValue, 1));
                         if (!string.IsNullOrEmpty(xml))
                         {
                             if (string.IsNullOrEmpty(fileName))
@@ -192,7 +192,7 @@ public sealed class ProtocolMessageParser
                     }
                     else if (ef.Tag == 51 && ef.WireType == 2)
                     {
-                        string json = TryDecompressCardPayload(PbReader.GetBytes(ef.BytesValue, 1));
+                        string? json = TryDecompressCardPayload(PbReader.GetBytes(ef.BytesValue, 1));
                         if (!string.IsNullOrEmpty(json))
                         {
                             if (string.IsNullOrEmpty(fileName))
@@ -240,7 +240,7 @@ public sealed class ProtocolMessageParser
         }
 
         var images = pictures.Build(peerId + "-" + seq + "-" + uid + "-" + time);
-        string imageUri = images.Count > 0 ? images[0].ImageUri : null;
+        string? imageUri = images.Count > 0 ? images[0].ImageUri : null;
         string text = textBuilder.ToString();
         if (string.IsNullOrWhiteSpace(text)) text = string.Empty;
         if (imageUri != null && !string.IsNullOrEmpty(text))
@@ -506,7 +506,7 @@ public sealed class ProtocolMessageParser
         }
 
         string senderStr = rSender.ToString(CultureInfo.InvariantCulture);
-        string rName = ResolveName(peerId, isGroup, senderStr);
+        string? rName = ResolveName(peerId, isGroup, senderStr);
         if (string.IsNullOrEmpty(rName)) rName = senderStr;
 
         var sb = new StringBuilder();

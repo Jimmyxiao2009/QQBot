@@ -46,7 +46,7 @@ namespace QQBot.Protocol.Wire
         {
             int n = data == null ? 0 : data.Length;
             U16((ushort)n);
-            if (n > 0) _ms.Write(data, 0, n);
+            if (data != null && n > 0) _ms.Write(data, 0, n);
         }
 
         public void ShortAscii(string s) => Short(Encoding.ASCII.GetBytes(s ?? string.Empty));
@@ -55,7 +55,7 @@ namespace QQBot.Protocol.Wire
         {
             int n = data == null ? 0 : data.Length;
             U32((uint)(n + 4));
-            if (n > 0) _ms.Write(data, 0, n);
+            if (data != null && n > 0) _ms.Write(data, 0, n);
         }
 
         public void LongAscii(string s) => Long(Encoding.ASCII.GetBytes(s ?? string.Empty));
@@ -517,7 +517,7 @@ namespace QQBot.Protocol.Wire
             {
                 int len = packet == null ? 0 : packet.Length;
                 int show = Math.Min(24, len);
-                string hex = show == 0 ? string.Empty : BitConverter.ToString(packet, 0, show).Replace("-", string.Empty);
+                string hex = packet == null || show == 0 ? string.Empty : BitConverter.ToString(packet, 0, show).Replace("-", string.Empty);
                 throw new InvalidDataException("Missing JCE payload field 7 (len=" + len + ", hex=" + hex + ")");
             }
             byte[]? data = f.BytesValue;

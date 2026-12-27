@@ -102,13 +102,14 @@ public static class ProtocolDirectory
             {
                 if (!reader.Next(out JceField item) || item.Type != 10)
                     throw new InvalidDataException("Malformed friend list.");
-                if (!JceReader.Find(item.BytesValue, 0, out JceField uinField) || !uinField.IsInt ||
+                byte[] itemData = item.BytesValue ?? throw new InvalidDataException("Friend list entry has no body.");
+                if (!JceReader.Find(itemData, 0, out JceField uinField) || !uinField.IsInt ||
                     uinField.IntValue <= 0 || uinField.IntValue > uint.MaxValue)
                     throw new InvalidDataException("Friend list entry has no valid QQ number.");
                 string uin = uinField.IntValue.ToString(CultureInfo.InvariantCulture);
-                string remark = Text(item.BytesValue, 3);
-                string nickname = Text(item.BytesValue, 14);
-                int categoryId = JceReader.Find(item.BytesValue, 1, out JceField categoryField)
+                string remark = Text(itemData, 3);
+                string nickname = Text(itemData, 14);
+                int categoryId = JceReader.Find(itemData, 1, out JceField categoryField)
                     ? checked((int)categoryField.IntValue) : 0;
                 if (!categories.TryGetValue(categoryId, out string category) || string.IsNullOrEmpty(category))
                     category = "我的好友";
@@ -186,21 +187,22 @@ public static class ProtocolDirectory
             {
                 if (!reader.Next(out JceField item) || item.Type != 10)
                     throw new InvalidDataException("Malformed troop list.");
-                if (!JceReader.Find(item.BytesValue, 1, out JceField codeField) || !codeField.IsInt ||
+                byte[] itemData = item.BytesValue ?? throw new InvalidDataException("Troop list entry has no body.");
+                if (!JceReader.Find(itemData, 1, out JceField codeField) || !codeField.IsInt ||
                     codeField.IntValue <= 0)
                     throw new InvalidDataException("Troop list entry has no valid group code.");
                 string code = codeField.IntValue.ToString(CultureInfo.InvariantCulture);
-                ulong groupUin = Integer(item.BytesValue, 0);
-                ulong owner = Integer(item.BytesValue, 23);
-                string name = Text(item.BytesValue, 4);
+                ulong groupUin = Integer(itemData, 0);
+                ulong owner = Integer(itemData, 23);
+                string name = Text(itemData, 4);
                 GroupInfo info = new(account, code, string.IsNullOrEmpty(name) ? code : name)
                 {
                     OwnerUin = owner.ToString(CultureInfo.InvariantCulture),
-                    MemberCount = checked((int)Integer(item.BytesValue, 19)),
-                    MaxMemberCount = checked((int)Integer(item.BytesValue, 29)),
+                    MemberCount = checked((int)Integer(itemData, 19)),
+                    MaxMemberCount = checked((int)Integer(itemData, 29)),
                     MyRole = owner == transport.Uin ? GroupRole.Owner : GroupRole.Member
                 };
-                items.Add(new ProtocolGroupListEntry(info, groupUin, Text(item.BytesValue, 5)));
+                items.Add(new ProtocolGroupListEntry(info, groupUin, Text(itemData, 5)));
             }
         }
         return new ProtocolGroupPage(items, nextCookie);
@@ -359,23 +361,24 @@ public static class ProtocolDirectory
             {
                 if (!reader.Next(out JceField item) || item.Type != 10)
                     throw new InvalidDataException("Malformed group member list.");
-                if (!JceReader.Find(item.BytesValue, 0, out JceField uinField) || !uinField.IsInt ||
+                byte[] itemData = item.BytesValue ?? throw new InvalidDataException("Group member has no body.");
+                if (!JceReader.Find(itemData, 0, out JceField uinField) || !uinField.IsInt ||
                     uinField.IntValue <= 0)
                     throw new InvalidDataException("Group member has no valid QQ number.");
                 ulong memberUin = (ulong)uinField.IntValue;
                 string uin = memberUin.ToString(CultureInfo.InvariantCulture);
                 if (!seen.Add(uin)) continue;
-                string nickname = Text(item.BytesValue, 4);
-                if (string.IsNullOrEmpty(nickname)) nickname = Text(item.BytesValue, 6);
+                string nickname = Text(itemData, 4);
+                if (string.IsNullOrEmpty(nickname)) nickname = Text(itemData, 6);
                 if (string.IsNullOrEmpty(nickname)) nickname = uin;
-                string card = Text(item.BytesValue, 8);
-                long flags = Integer(item.BytesValue, 18);
-                long muteUntil = Integer(item.BytesValue, 30);
+                string card = Text(itemData, 8);
+                long flags = SignedInteger(itemData, 18);
+                long muteUntil = SignedInteger(itemData, 30);
                 members.Add(new GroupMember(account,
                     ChatId.Group(code.ToString(CultureInfo.InvariantCulture)), uin, nickname)
                 {
                     Card = card == nickname ? string.Empty : card,
-                    Title = Text(item.BytesValue, 23),
+                    Title = Text(itemData, 23),
                     Role = owner != 0 && memberUin == owner ? GroupRole.Owner
                         : (flags & 1) != 0 ? GroupRole.Admin : GroupRole.Member,
                     MutedUntil = muteUntil > 0 ? DateTimeOffset.FromUnixTimeSeconds(muteUntil) : null
@@ -400,7 +403,7 @@ public static class ProtocolDirectory
     {
         EnsureReady(transport);
         var body = new JceWriter();
-        body.Int(0, RequiredNumber(uin, nameof(uin), uint.MaxValue));
+        body.Int(0, checked((long)RequiredNumber(uin, nameof(uin), uint.MaxValue)));
         body.String(1, remark ?? string.Empty);
         // Upstream RealQQService.Friends.cs:92-104. Confirmation is a subsequent directory read.
         await SendJceAsync(transport, ProfileServant, "ChangeFriendName", "req",
@@ -413,7 +416,7 @@ public static class ProtocolDirectory
         EnsureReady(transport);
         var body = new JceWriter();
         body.Int(0, (long)transport.Uin);
-        body.Int(1, RequiredNumber(uin, nameof(uin), uint.MaxValue));
+        body.Int(1, checked((long)RequiredNumber(uin, nameof(uin), uint.MaxValue)));
         body.Int(2, 2);
         body.Int(3, 0);
         // Upstream RealQQService.Friends.cs:107-116.
@@ -432,12 +435,12 @@ public static class ProtocolDirectory
         EnsureReady(transport);
         var body = new JceWriter();
         body.Int(0, 0);
-        body.Int(1, RequiredNumber(groupCode, nameof(groupCode), uint.MaxValue));
+        body.Int(1, checked((long)RequiredNumber(groupCode, nameof(groupCode), uint.MaxValue)));
         body.Int(2, 0);
         body.Head(3, 9);
         body.Int(0, 1);
         body.Head(0, 10);
-        body.Int(0, RequiredNumber(memberUin, nameof(memberUin), uint.MaxValue));
+        body.Int(0, checked((long)RequiredNumber(memberUin, nameof(memberUin), uint.MaxValue)));
         body.Int(1, 31);
         body.String(2, card ?? string.Empty);
         body.Head(0, 11);
@@ -535,10 +538,12 @@ public static class ProtocolDirectory
         byte[] request = JceWriter.BuildRequestDataV3(sequence, servant, function, key, body.ToArray(), packetType);
         SsoReply reply = await transport.SendRequestWithSeqAsync(sequence, command, request, 0, false,
             cancellationToken).ConfigureAwait(false);
-        try { return JceReader.ExtractPayload(reply.Body, responseKey); }
+        try { return JceReader.ExtractPayload(reply.Body, responseKey)
+            ?? throw new InvalidDataException("QQ returned an empty JCE payload."); }
         catch (InvalidDataException) when (fallbackToFirstPayload)
         {
-            return JceReader.ExtractPayload(reply.Body, null);
+            return JceReader.ExtractPayload(reply.Body, null)
+                ?? throw new InvalidDataException("QQ returned an empty JCE payload.");
         }
     }
 
@@ -583,6 +588,9 @@ public static class ProtocolDirectory
 
     private static ulong Integer(byte[] data, byte tag)
         => JceReader.Find(data, tag, out JceField field) && field.IsInt ? (ulong)field.IntValue : 0;
+
+    private static long SignedInteger(byte[] data, byte tag)
+        => JceReader.Find(data, tag, out JceField field) && field.IsInt ? field.IntValue : 0;
 
     private static ulong NumberOrZero(string value)
         => ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong number) ? number : 0;

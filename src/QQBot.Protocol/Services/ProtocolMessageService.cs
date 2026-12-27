@@ -27,7 +27,7 @@ public sealed class ProtocolMessageService : IDisposable
     private const string UploadedImagePrefix = "qq-image-v1:";
     private static readonly JsonSerializerOptions UploadJson = new()
     {
-        PropertyNamingCaseInsensitive = true
+        PropertyNameCaseInsensitive = true
     };
 
     private readonly ISsoTransport _transport;
@@ -249,11 +249,11 @@ public sealed class ProtocolMessageService : IDisposable
             {
                 lock (_gate)
                 {
-                    var provisional = new MessageReceipt(_accountId, chatId, entry.Message.Id, entry.Message.Time)
+                    var unknownReceipt = new MessageReceipt(_accountId, chatId, entry.Message.Id, entry.Message.Time)
                     {
                         ProtocolKey = entry.Key
                     };
-                    throw new ProtocolMessageSendOutcomeUnknownException(provisional, exception);
+                    throw new ProtocolMessageSendOutcomeUnknownException(unknownReceipt, exception);
                 }
             }
             return new MessageReceipt(_accountId, chatId, entry.Message.Id, entry.Message.Time)
@@ -449,13 +449,15 @@ public sealed class ProtocolMessageService : IDisposable
         }
 
         List<MessageEntry> entries;
-        lock (_gate) entries = SnapshotHistory(CacheKey(chatId)).ToList();
+        lock (_gate) entries = _history.TryGetValue(CacheKey(chatId), out List<MessageEntry>? list)
+            ? list.ToList()
+            : [];
         List<MessageEntry> page = cursor is null
             ? entries.TakeLast(limit).ToList()
             : entries.Where(entry => chatId.IsGroup
-                ? entry.Key.Sequence < end
-                : entry.Key.UnixTimestampSeconds < end ||
-                  (entry.Key.UnixTimestampSeconds == end && entry.Key.Random < random)).TakeLast(limit).ToList();
+                ? (ulong)entry.Key.Sequence < end
+                : (ulong)entry.Key.UnixTimestampSeconds < end ||
+                   ((ulong)entry.Key.UnixTimestampSeconds == end && (ulong)entry.Key.Random < random)).TakeLast(limit).ToList();
         string? next = null;
         if (page.Count > 0)
         {
@@ -559,7 +561,7 @@ public sealed class ProtocolMessageService : IDisposable
 
     private bool Remember(MessageEntry entry)
     {
-        List<MessageEntry> list;
+        List<MessageEntry>? list;
         if (!_history.TryGetValue(entry.TargetKey, out list))
         {
             list = [];
@@ -637,7 +639,7 @@ public sealed class ProtocolMessageService : IDisposable
         }
         if (message.HasImage)
         {
-            string url = message.ImageUri;
+            string url = message.ImageUri ?? string.Empty;
             AppendReceivedImage(segments, url, message.ImageMd5, message.FileName);
             if (message.ImageItems is { Count: > 1 })
                 foreach (ProtocolMessageImage image in message.ImageItems.Skip(1))
@@ -767,7 +769,7 @@ public sealed class ProtocolMessageService : IDisposable
             reply.Uint(2, sender);
             reply.Uint(3, (ulong)Math.Max(0, source.Message.Time.ToUnixTimeSeconds()));
             reply.Uint(4, 1);
-            string quote = source.Message.HasText ? source.Message.Text :
+            string quote = !string.IsNullOrEmpty(source.Message.Text) ? source.Message.Text :
                 source.Message.HasImage ? "[图片]" : Faces.ToPlain(source.Message.Preview);
             foreach (Faces.Part part in Faces.Split(quote))
             {
@@ -1179,6 +1181,18 @@ public sealed class ProtocolMessageService : IDisposable
         public uint Random { get; set; }
         public ulong Uid { get; set; }
         public IReadOnlyList<MessageSegment>? Segments { get; set; }
+
+        public MessageEntry(ProtocolMessage message, ProtocolMessageKey key, uint sequence, uint random,
+            ulong uid, string targetKey, IReadOnlyList<MessageSegment>? segments)
+        {
+            Message = message;
+            Key = key;
+            Sequence = sequence;
+            Random = random;
+            Uid = uid;
+            TargetKey = targetKey;
+            Segments = segments;
+        }
     }
 
     private sealed class InFlightSend

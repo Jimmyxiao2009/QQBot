@@ -125,7 +125,7 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
         if (!preserveUin)
         {
             byte[] seed = _crypto.RandomBytes(2);
-            _transport.Sequence = 10000 + ((seed[0] << 8) | seed[1]) % 20000;
+            _transport.Sequence = (uint)(10000 + ((seed[0] << 8) | seed[1]) % 20000);
             _codeSequence = 0;
             _qrSig = null;
             Uin = 0;
@@ -178,10 +178,10 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
     Task<QrPollStatus> IQrLoginFlow.PollAsync(CancellationToken cancellationToken)
         => QueryQrStatusAsync(cancellationToken);
 
-    public async Task BeginLoginAsync(CancellationToken ct)
+    public async Task<byte[]> BeginLoginAsync(CancellationToken ct)
     {
         await PrepareHandshakeAsync(ct).ConfigureAwait(false);
-        await FetchQrCodeAsync(ct).ConfigureAwait(false);
+        return await FetchQrCodeAsync(ct).ConfigureAwait(false);
     }
 
     private byte[] BuildFetchQrPayload()
@@ -301,7 +301,7 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
         byte[] records = Slice(clear, 5, clear.Length - 5);
         if (status != 0)
             throw new SsoRejectedException("wtlogin.exchange_emp", status);
-        if (!ByteReader.FindTlv(records, 0x119, out byte[]? t119))
+        if (!ByteReader.FindTlv(records, 0x119, out byte[]? t119) || t119 is not { Length: > 0 })
             throw new InvalidDataException("Ticket refresh response is missing TLV 0x119.");
 
         byte[]? decrypted = null;
@@ -369,7 +369,7 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
         byte status = clear[2];
         byte[] records = Slice(clear, 5, clear.Length - 5);
         if (status != 0) throw new SsoRejectedException("wtlogin.login", status);
-        if (!ByteReader.FindTlv(records, 0x119, out byte[]? t119))
+        if (!ByteReader.FindTlv(records, 0x119, out byte[]? t119) || t119 is not { Length: > 0 })
             throw new InvalidDataException("Login response is missing TLV 0x119.");
         byte[] decrypted = _crypto.TeaDecrypt(key, t119);
         if (decrypted.Length < 2) throw new InvalidDataException("Invalid TLV 0x119 payload.");
@@ -383,25 +383,25 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
         bool hasD2Key = ByteReader.FindTlv(inner, 0x305, out byte[]? d2Key) && d2Key is { Length: 16 };
         if (fromFullLogin && (!hasTgt || !hasD2 || !hasD2Key))
             throw new InvalidDataException("Login tickets are incomplete.");
-        if (hasTgt) _transport.Tgt = tgt!;
-        if (hasD2) _transport.D2 = d2!;
-        if (hasD2Key) _transport.D2Key = d2Key!;
-        if (ByteReader.FindTlv(inner, 0x108, out byte[]? ksid) && ksid.Length > 0) _transport.Ksid = ksid;
-        if (ByteReader.FindTlv(inner, 0x134, out byte[]? wtKey) && wtKey.Length == 16) _wtKey = wtKey;
-        if (ByteReader.FindTlv(inner, 0x11A, out byte[]? t11a) && t11a.Length >= 5)
+        if (ByteReader.FindTlv(inner, 0x10A, out tgt) && tgt.Length > 0) _transport.Tgt = tgt;
+        if (ByteReader.FindTlv(inner, 0x143, out d2) && d2.Length > 0) _transport.D2 = d2;
+        if (ByteReader.FindTlv(inner, 0x305, out d2Key) && d2Key.Length == 16) _transport.D2Key = d2Key;
+        if (ByteReader.FindTlv(inner, 0x108, out byte[]? ksid) && ksid is { Length: > 0 }) _transport.Ksid = ksid;
+        if (ByteReader.FindTlv(inner, 0x134, out byte[]? wtKey) && wtKey is { Length: 16 }) _wtKey = wtKey;
+        if (ByteReader.FindTlv(inner, 0x11A, out byte[]? t11a) && t11a is { Length: >= 5 })
         {
             int nicknameLength = t11a[4];
             if (nicknameLength <= t11a.Length - 5)
                 Nickname = Encoding.UTF8.GetString(t11a, 5, nicknameLength);
         }
-        if (ByteReader.FindTlv(inner, 0x120, out byte[]? skey) && skey.Length > 0) Skey = skey;
-        if (ByteReader.FindTlv(inner, 0x512, out byte[]? t512)) ParseT512(t512);
-        if (ByteReader.FindTlv(inner, 0x106, out byte[]? a1) && a1.Length > 0) EncryptedA1 = a1;
+        if (ByteReader.FindTlv(inner, 0x120, out byte[]? skey) && skey is { Length: > 0 }) Skey = skey;
+        if (ByteReader.FindTlv(inner, 0x512, out byte[]? t512) && t512 is not null) ParseT512(t512);
+        if (ByteReader.FindTlv(inner, 0x106, out byte[]? a1) && a1 is { Length: > 0 }) EncryptedA1 = a1;
         else if (fromFullLogin && _tmpPwd.Length > 0) EncryptedA1 = _tmpPwd;
-        if (ByteReader.FindTlv(inner, 0x10C, out byte[]? a1Key) && a1Key.Length == 16) A1Key = a1Key;
+        if (ByteReader.FindTlv(inner, 0x10C, out byte[]? a1Key) && a1Key is { Length: 16 }) A1Key = a1Key;
         else if (fromFullLogin && _tgtgtKey.Length == 16) A1Key = _tgtgtKey;
-        if (ByteReader.FindTlv(inner, 0x10D, out byte[]? tgtKey) && tgtKey.Length == 16) TgtKey = tgtKey;
-        if (ByteReader.FindTlv(inner, 0x16A, out byte[]? noPic) && noPic.Length > 0) NoPicSig = noPic;
+        if (ByteReader.FindTlv(inner, 0x10D, out byte[]? tgtKey) && tgtKey is { Length: 16 }) TgtKey = tgtKey;
+        if (ByteReader.FindTlv(inner, 0x16A, out byte[]? noPic) && noPic is { Length: > 0 }) NoPicSig = noPic;
         else if (fromFullLogin && _tmpSig.Length > 0) NoPicSig = _tmpSig;
         TicketUpdatedUtc = _timeProvider.GetUtcNow();
         _transport.Uin = Uin;
@@ -449,7 +449,7 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
         Pskeys.Clear();
         foreach (var pair in bundle.Pskeys) Pskeys[pair.Key] = pair.Value;
         byte[] seed = _crypto.RandomBytes(2);
-        _transport.Sequence = 10000 + ((seed[0] << 8) | seed[1]) % 20000;
+        _transport.Sequence = (uint)(10000 + ((seed[0] << 8) | seed[1]) % 20000);
         _transport.Uin = Uin;
         _transport.Authenticated = _transport.Tgt.Length > 0 && _transport.D2.Length > 0 && _transport.D2Key.Length == 16;
     }
@@ -621,8 +621,8 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
         Uin = reader.U64();
         reader.Skip(6);
         byte[] records = reader.Take(reader.Remaining);
-        if (!ByteReader.FindTlv(records, 0x18, out byte[]? tmpPwd) ||
-            !ByteReader.FindTlv(records, 0x19, out byte[]? tmpSig) ||
+        if (!ByteReader.FindTlv(records, 0x18, out byte[]? tmpPwd) || tmpPwd is not { Length: > 0 } ||
+            !ByteReader.FindTlv(records, 0x19, out byte[]? tmpSig) || tmpSig is not { Length: > 0 } ||
             !ByteReader.FindTlv(records, 0x1E, out byte[]? tgtgtKey) || tgtgtKey is not { Length: 16 })
             throw new InvalidDataException("QR credentials are missing required TLVs.");
         _tmpPwd = tmpPwd;
@@ -794,7 +794,7 @@ public sealed class WtLoginClient : IQrLoginFlow, IDisposable
     {
         if (string.IsNullOrEmpty(hex) || (hex.Length & 1) != 0) return [];
         byte[] bytes = new byte[hex.Length / 2];
-        for (int i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex.AsSpan(i * 2, 2), 16);
+        for (int i = 0; i < bytes.Length; i++) bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
         return bytes;
     }
 

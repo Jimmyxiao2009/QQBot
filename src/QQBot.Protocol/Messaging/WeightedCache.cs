@@ -27,7 +27,7 @@ namespace QQBot.Protocol.Messaging
 
         public T? Get(string key)
         {
-            LinkedListNode<Entry> node;
+            LinkedListNode<Entry>? node;
             if (!_items.TryGetValue(key, out node)) return null;
             _recent.Remove(node);
             _recent.AddFirst(node);
@@ -43,7 +43,7 @@ namespace QQBot.Protocol.Messaging
 
         public void Put(string key, T value, long weight)
         {
-            LinkedListNode<Entry> old;
+            LinkedListNode<Entry>? old;
             if (_items.TryGetValue(key, out old)) Remove(old);
             if (_limit <= 0 || weight <= 0 || weight > _budget) return;
             while (_weight > _budget - weight || _items.Count >= _limit)

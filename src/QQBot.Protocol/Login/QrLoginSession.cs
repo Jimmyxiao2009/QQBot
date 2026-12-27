@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using QQBot.Core.Identity;
 using QQBot.Core.Protocol;
 using QQBot.Core.State;
+using QQBot.Protocol.Network;
 
 namespace QQBot.Protocol.Login;
 

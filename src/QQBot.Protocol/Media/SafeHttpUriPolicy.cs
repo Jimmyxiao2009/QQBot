@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 
 namespace QQBot.Protocol.Media;
@@ -5,6 +6,13 @@ namespace QQBot.Protocol.Media;
 /// <summary>Strict HTTPS/public-address policy. Credentials are intentionally not part of this API.</summary>
 public sealed class SafeHttpUriPolicy
 {
+    private static readonly SafeHttpUriPolicy ImagePolicy = new(new[]
+    {
+        "qq.com", "qpic.cn", "qlogo.cn", "qqgdt.com", "qq.cn",
+        "gchat.qpic.cn", "multimedia.nt.qq.com.cn", "c2cpicdw.qpic.cn",
+        "gxh.vip.qq.com", "vip.qq.com"
+    });
+
     private readonly HashSet<string> _allowedHosts;
 
     public SafeHttpUriPolicy(IEnumerable<string> allowedHosts, bool allowHttp = false)
@@ -20,6 +28,20 @@ public sealed class SafeHttpUriPolicy
     }
 
     public bool AllowHttp { get; }
+
+    internal static bool IsSafeHttpUrl(string? url)
+    {
+        if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)) return false;
+        try
+        {
+            ImagePolicy.Validate(uri);
+            return true;
+        }
+        catch (Exception ex) when (ex is UriFormatException or ArgumentException)
+        {
+            return false;
+        }
+    }
 
     public Uri Validate(Uri uri)
     {

@@ -13,13 +13,13 @@ namespace QQBot.Protocol.Messaging
             {
                 if (url[i] < 0x20 || url[i] == 0x7F) return false;
             }
-            Uri parsed;
+            Uri? parsed;
             return Uri.TryCreate(url, UriKind.Absolute, out parsed) && (parsed.Scheme == "https" || parsed.Scheme == "http");
         }
 
         public static bool IsNtDownloadUrl(string url)
         {
-            Uri uri;
+            Uri? uri;
             return Uri.TryCreate(url, UriKind.Absolute, out uri) && uri.Scheme == "https" &&
                 uri.Host.Equals("multimedia.nt.qq.com.cn", StringComparison.OrdinalIgnoreCase) &&
                 uri.AbsolutePath == "/download";

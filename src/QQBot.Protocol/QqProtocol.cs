@@ -288,23 +288,22 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
         if (_stopRequested || _disposed) return;
         if (exception is QqSessionExpiredException expired)
         {
-            bool kicked = expired.Command == "MessageSvc.PushForceOffline";
-            var failure = kicked
+            bool wasKicked = expired.Command == "MessageSvc.PushForceOffline";
+            Exception failure = wasKicked
                 ? new QqKickedOfflineException(_accountId, expired.Reason)
                 : new SessionExpiredException(_accountId, expired.Reason);
             lock (_sync) _terminalFailure ??= failure;
             StateMachine.TryTransition(AccountState.SessionExpired);
             _ = DeleteExpiredTicketsAsync();
             _events.TryWrite(new NoticeBotEvent(_accountId, "session:expired:" + StateMachine.Version,
-                kicked ? BotNoticeKind.KickOffline : BotNoticeKind.General, _timeProvider.GetUtcNow())
+                wasKicked ? BotNoticeKind.KickOffline : BotNoticeKind.General, _timeProvider.GetUtcNow())
             {
-                NoticeId = kicked ? "kick-offline" : "session-expired"
+                NoticeId = wasKicked ? "kick-offline" : "session-expired"
             });
             return;
         }
 
-        bool kicked = exception is QqKickedOfflineException;
-        if (kicked)
+        if (exception is QqKickedOfflineException)
         {
             lock (_sync) _terminalFailure ??= new QqKickedOfflineException(_accountId, exception.Message);
             StateMachine.TryTransition(AccountState.SessionExpired);
@@ -315,14 +314,11 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
             return;
         }
         StateMachine.TryTransition(AccountState.Reconnecting);
-        var terminal = kicked
-            ? new QqKickedOfflineException(_accountId, exception.Message)
-            : exception;
-        lock (_sync) _terminalFailure ??= terminal;
+        lock (_sync) _terminalFailure ??= exception;
         _events.TryWrite(new NoticeBotEvent(_accountId, "transport:disconnected:" + StateMachine.Version,
-            kicked ? BotNoticeKind.KickOffline : BotNoticeKind.General, _timeProvider.GetUtcNow())
+            BotNoticeKind.General, _timeProvider.GetUtcNow())
         {
-            NoticeId = kicked ? "kick-offline" : "transport-disconnected"
+            NoticeId = "transport-disconnected"
         });
         StateMachine.TryTransition(AccountState.Faulted);
     }

@@ -319,7 +319,7 @@ namespace QQBot.Protocol.Messaging
 
         public static string GetToken(int id, string? fallbackName = null)
         {
-            string name = GetName(id, fallbackName);
+            string? name = GetName(id, fallbackName);
             return string.IsNullOrEmpty(name) ? "[表情]" : "[" + name + "]";
         }
 
@@ -336,6 +336,12 @@ namespace QQBot.Protocol.Messaging
         {
             public readonly string? Text;
             public readonly Face? Face;
+
+            public Part(string? text, Face? face)
+            {
+                Text = text;
+                Face = face;
+            }
         }
 
         public static IEnumerable<Part> Split(string text)
@@ -348,12 +354,12 @@ namespace QQBot.Protocol.Messaging
                 if (end < 0 || end - i > 10) continue;
                 var face = Find(text.Substring(i + 1, end - i - 1));
                 if (face == null) continue;
-                if (i > start) yield return new Part { Text = text.Substring(start, i - start) };
-                yield return new Part { Face = face };
+                if (i > start) yield return new Part(text.Substring(start, i - start), null);
+                yield return new Part(null, face);
                 start = end + 1;
                 i = end;
             }
-            if (start < text.Length) yield return new Part { Text = text.Substring(start) };
+            if (start < text.Length) yield return new Part(text.Substring(start), null);
         }
     }
 

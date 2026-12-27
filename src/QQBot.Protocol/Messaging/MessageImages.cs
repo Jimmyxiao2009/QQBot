@@ -1,4 +1,5 @@
 using System.Text;
+using QQBot.Protocol.Media;
 using QQBot.Protocol.Wire;
 
 namespace QQBot.Protocol.Messaging;
@@ -134,7 +135,7 @@ public sealed class MessageImages
 
     static void AddCandidate(List<string> list, string url)
     {
-        if (!IsSafeHttpUrl(url)) return;
+        if (!SafeHttpUriPolicy.IsSafeHttpUrl(url)) return;
         if (!list.Contains(url, StringComparer.Ordinal)) list.Add(url);
     }
 

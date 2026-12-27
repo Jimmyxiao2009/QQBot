@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using QQBot.Protocol.Wire;
 
 namespace QQBot.Protocol.Sync
 {
