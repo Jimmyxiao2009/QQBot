@@ -40,25 +40,22 @@ public sealed class CommandLineTests
         Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), invocation.Since);
     }
 
-    [Theory]
-    [InlineData(new string[0])]
-    [InlineData(new[] { "unknown" })]
-    [InlineData(new[] { "accounts" })]
-    [InlineData(new[] { "accounts", "remove" })]
-    [InlineData(new[] { "accounts", "login" })]
-    [InlineData(new[] { "connections", "start", "--connection", "" })]
-    [InlineData(new[] { "logs", "--limit", "0" })]
-    [InlineData(new[] { "logs", "--timeout", "NaN" })]
-    [InlineData(new[] { "status", "--account", "x" })]
-    [InlineData(new[] { "status", "--follow" })]
-    [InlineData(new[] { "logs", "--json", "--json" })]
-    [InlineData(new[] { "run", "--bogus" })]
-    [InlineData(new[] { "config", "export" })]
-    [InlineData(new[] { "accounts", "list", "extra" })]
-    public void RejectsInvalidArguments(string[] args)
+    [Fact]
+    public void RejectsInvalidArguments()
     {
-        var error = Assert.Throws<UsageException>(() => CommandLine.Parse(args));
-        Assert.Equal(ExitCodes.Usage, error.ExitCode);
+        string[][] cases =
+        [
+            [], ["unknown"], ["accounts"], ["accounts", "remove"], ["accounts", "login"],
+            ["connections", "start", "--connection", ""], ["logs", "--limit", "0"],
+            ["logs", "--timeout", "NaN"], ["status", "--account", "x"], ["status", "--follow"],
+            ["logs", "--json", "--json"], ["run", "--bogus"], ["config", "export"],
+            ["accounts", "list", "extra"]
+        ];
+        foreach (var args in cases)
+        {
+            var error = Assert.Throws<UsageException>(() => CommandLine.Parse(args));
+            Assert.Equal(ExitCodes.Usage, error.ExitCode);
+        }
     }
 
     [Theory]
