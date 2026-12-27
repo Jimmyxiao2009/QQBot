@@ -359,7 +359,7 @@ public sealed class PlatformCredentialStore : ISecureCredentialStore, QQBot.Core
         {
             if (!CryptUnprotectData(ref input, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out var output))
                 throw new SecureCredentialStoreException("DPAPI unprotection failed.", Marshal.GetExceptionForHR(Marshal.GetHRForLastWin32Error()));
-            var result = new byte[output.Size]; Marshal.Copy(output.Data, result, 0, result.Size); LocalFree(output.Data); return result;
+            var result = new byte[output.Size]; Marshal.Copy(output.Data, result, 0, result.Length); LocalFree(output.Data); return result;
         }
         finally { Marshal.FreeHGlobal(input.Data); }
     }

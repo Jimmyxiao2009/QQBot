@@ -77,7 +77,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
         var id = await CallAsync(() => _messageIds.GetOrCreateAsync(
             _accountId.Value, chat.IsGroup ? "group" : "private", chat.PeerId,
             receipt.ProtocolKey.Sequence, receipt.ProtocolKey.Random, receipt.ProtocolKey.UnixTimestampSeconds,
-            senderId,
+            ProtocolNumber(senderId, "self_id"),
             rawMessage, ct), ct).ConfigureAwait(false);
         if (id <= 0)
             throw Failed("The persistent message_id is outside the OneBot Int32 range.");
