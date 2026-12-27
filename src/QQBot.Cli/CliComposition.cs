@@ -156,8 +156,11 @@ public sealed class CliComposition : IDisposable
     private sealed class ProtocolCredentialStore(QQBot.Host.Storage.ISecureCredentialStore inner)
         : QQBot.Core.Security.ISecureCredentialStore
     {
-        public Task<string?> GetAsync(AccountId accountId, string credentialName, CancellationToken cancellationToken = default) =>
-            inner.GetAsync(accountId.Value, credentialName, cancellationToken);
+        public async Task<string?> GetAsync(AccountId accountId, string credentialName, CancellationToken cancellationToken = default)
+        {
+            var bytes = await inner.GetAsync(accountId.Value, credentialName, cancellationToken);
+            return bytes is null ? null : Encoding.UTF8.GetString(bytes);
+        }
 
         public Task SetAsync(AccountId accountId, string credentialName, string value, CancellationToken cancellationToken = default) =>
             inner.SetAsync(accountId.Value, credentialName, Encoding.UTF8.GetBytes(value), cancellationToken);
