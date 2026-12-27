@@ -85,11 +85,11 @@ jobs:
             echo "QQWP_NATIVE_LIBRARY=$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.so" >> "$GITHUB_ENV"
           fi
       - name: Restore and build
-        run: dotnet build QQBot.slnx --configuration Release --runtime "${{ matrix.rid }}" --self-contained true
+        run: dotnet build QQBot.slnx --configuration Release
       - name: Test with real native ABI
         env:
           QQWP_REQUIRE_NATIVE: '1'
-        run: dotnet test QQBot.slnx --configuration Release --runtime "${{ matrix.rid }}" --no-build --logger trx --logger "console;verbosity=normal"
+        run: dotnet test QQBot.slnx --configuration Release --no-build --logger trx --logger "console;verbosity=normal"
       - name: Publish Headless
         run: dotnet publish src/QQBot.Cli/QQBot.Cli.csproj --configuration Release --runtime "${{ matrix.rid }}" --self-contained true --output artifacts/publish/headless
       - name: Publish Desktop
