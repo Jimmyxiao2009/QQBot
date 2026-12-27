@@ -13,7 +13,7 @@ public static class ExitCodes
     public const int Cancelled = 7;
 }
 
-public sealed class CliException(int exitCode, string message) : Exception(message)
+public class CliException(int exitCode, string message) : Exception(message)
 {
     public int ExitCode { get; } = exitCode;
 }

@@ -32,9 +32,7 @@ public sealed class ConfigurationLoaderTests
     [InlineData("tcp:[::1]:0")]
     public void Invalid_management_ports_are_rejected(string listen)
     {
-        var json = $$$"""
-        {"version":1,"management":{"listen":"{{listen}}"}}
-        """;
+        var json = $"{{\"version\":1,\"management\":{{\"listen\":\"{listen}\"}}}}";
 
         var error = Assert.Throws<ConfigurationException>(() => ConfigurationLoader.Parse(json));
 
@@ -48,9 +46,7 @@ public sealed class ConfigurationLoaderTests
     [InlineData("tcp:example.com:3100")]
     public void Non_loopback_management_listeners_are_rejected(string listen)
     {
-        var json = $$$"""
-        {"version":1,"management":{"listen":"{{listen}}"}}
-        """;
+        var json = $"{{\"version\":1,\"management\":{{\"listen\":\"{listen}\"}}}}";
 
         var error = Assert.Throws<ConfigurationException>(() => ConfigurationLoader.Parse(json));
 
