@@ -103,8 +103,9 @@ jobs:
           if [[ "${{ matrix.rid }}" == win-* ]]; then headless="${headless}.exe"; fi
           data_dir="$(mktemp -d)"
           trap 'rm -rf -- "$data_dir"' EXIT
+          printf '%s\n' '{"version":1,"management":{"listen":"tcp:127.0.0.1:6700"}}' > "$data_dir/config.json"
           env -u QQWP_NATIVE_LIBRARY "$headless" version
-          doctor_json="$(env -u QQWP_NATIVE_LIBRARY "$headless" doctor --data-dir "$data_dir" --json)"
+          doctor_json="$(env -u QQWP_NATIVE_LIBRARY "$headless" doctor --config "$data_dir/config.json" --data-dir "$data_dir" --json)"
           printf '%s\n' "$doctor_json"
           for expected in '"status":"ok"' '"storageWritable":true' '"available":true' '"selfCheckPassed":true'; do
             grep -Fq "$expected" <<< "$doctor_json"

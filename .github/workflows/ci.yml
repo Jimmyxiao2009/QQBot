@@ -108,9 +108,11 @@ jobs:
         run: |
           if [[ "${{ matrix.rid }}" == win-* ]]; then exe=artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot.exe;
           else exe=artifacts/stage/qqbot-headless-${{ matrix.rid }}/qqbot; fi
+          smoke_config="$RUNNER_TEMP/qqbot-smoke-config.json"
+          printf '%s\n' '{"version":1,"management":{"listen":"tcp:127.0.0.1:6700"}}' > "$smoke_config"
           "$exe" version
-          "$exe" doctor --data-dir "$RUNNER_TEMP/qqbot-doctor-${{ matrix.rid }}"
-          "$exe" config validate --config config.example.json --data-dir "$RUNNER_TEMP/qqbot-config-${{ matrix.rid }}"
+          "$exe" doctor --config "$smoke_config" --data-dir "$RUNNER_TEMP/qqbot-doctor-${{ matrix.rid }}"
+          "$exe" config validate --config "$smoke_config" --data-dir "$RUNNER_TEMP/qqbot-config-${{ matrix.rid }}"
           if [[ "${{ matrix.rid }}" == linux-* ]]; then
             bash tests/test-user-space-supervision.sh
             env -u QQWP_NATIVE_LIBRARY bash tests/smoke-headless-user-space.sh "$exe"
