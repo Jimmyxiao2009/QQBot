@@ -4,8 +4,17 @@ using System.Text.Json;
 namespace QQBot.OneBot.Messages;
 
 /// <summary>A lossless OneBot segment. Values remain JSON values so array-only node content is not stringified.</summary>
-public readonly record struct MessageSegment(string Type, IReadOnlyDictionary<string, JsonElement>? Data)
+public readonly struct MessageSegment : IEquatable<MessageSegment>
 {
+    public MessageSegment(string Type, IReadOnlyDictionary<string, JsonElement>? Data)
+    {
+        this.Type = Type;
+        this.Data = Data;
+    }
+
+    public string Type { get; }
+    public IReadOnlyDictionary<string, JsonElement>? Data { get; }
+
     public static MessageSegment Text(string text) => new("text", new Dictionary<string, JsonElement>
     {
         ["text"] = JsonSerializer.SerializeToElement(text)

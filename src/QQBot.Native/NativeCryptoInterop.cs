@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -32,6 +33,7 @@ public static class NativeCryptoInterop
     {
         byte[] source = data ?? [];
         byte[] output = new byte[16];
+        _ = NativeLoader.EnsureLoaded();
         if (NativeExports.Md5(source, (uint)source.Length, output) == 0)
             throw new InvalidOperationException("qqwp_md5 failed.");
         return output;
@@ -46,18 +48,20 @@ public static class NativeCryptoInterop
         byte[] padding = pad ?? RandomNumberGenerator.GetBytes(9);
         RequireExactLength(padding, 9, "pad");
         byte[] output = new byte[checked(source.Length + 32)];
+        _ = NativeLoader.EnsureLoaded();
         if (NativeExports.TeaEncrypt(key, source, (uint)source.Length, padding, output, (uint)output.Length, out uint written) == 0 ||
             written > output.Length)
             throw new InvalidOperationException("qqwp_tea_encrypt failed.");
         return output[..(int)written];
     }
 
-    public static bool TryTeaDecrypt(byte[] key, byte[]? cipher, out byte[]? plain)
+    public static bool TryTeaDecrypt(byte[] key, byte[]? cipher, [NotNullWhen(true)] out byte[]? plain)
     {
         plain = null;
         if (key is null || key.Length != 16 || cipher is null || cipher.Length < 16 || (cipher.Length & 7) != 0)
             return false;
         byte[] output = new byte[cipher.Length];
+        _ = NativeLoader.EnsureLoaded();
         if (NativeExports.TeaDecrypt(key, cipher, (uint)cipher.Length, output, (uint)output.Length, out uint written) == 0 ||
             written > output.Length)
             return false;
@@ -97,6 +101,7 @@ public static class NativeCryptoInterop
         RequireExactLength(rngSeed, 64, "rngSeed");
         byte[] client = new byte[65];
         byte[] shared = new byte[16];
+        _ = NativeLoader.EnsureLoaded();
         lock (EcdhGate)
         {
             if (NativeExports.Ecdh(privateKey, serverPublicKey, client, shared, rngSeed) == 0)
@@ -126,6 +131,7 @@ public static class NativeCryptoInterop
     {
         RequireExactLength(guid, 16, "guid");
         byte[] output = new byte[68];
+        _ = NativeLoader.EnsureLoaded();
         int ok = subcmd == 9
             ? NativeExports.EnergyLogin(randomSeed, utcSeconds, maskSeed, uin, guid, output)
             : NativeExports.EnergySubcmd(randomSeed, utcSeconds, maskSeed, uin, guid, subcmd, output);

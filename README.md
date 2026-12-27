@@ -2,7 +2,7 @@
 
 基于 [QQWP](https://github.com/Jimmyxiao2009/QQWP) 独立开发的跨平台 OneBot 11 协议端与管理面板。保留经典 QQ 协议栈和原生 C 签名/加密实现，不依赖官方 QQ 客户端、QQNT、Electron、浏览器或外置 WebUI。
 
-> **开发状态：alpha，尚未完成真实验收。** 本项目源码、测试和 GitHub Actions 是交付内容；没有在本机编译，没有登录真实 QQ 账号，也没有公开发布。具体状态以 [验收报告](docs/ACCEPTANCE.md) 与 [OneBot 支持矩阵](docs/ONEBOT-COMPATIBILITY.md) 为准。不得把源码存在视为协议可用。
+> **开发状态：alpha，尚未完成真实验收。** 构建与测试由 GitHub Actions 执行；真实 QQ 登录、消息收发和跨网扫码未经验证。发行状态以 [GitHub Releases](https://github.com/Jimmyxiao2009/QQBot/releases)、[验收报告](docs/ACCEPTANCE.md) 与 [OneBot 支持矩阵](docs/ONEBOT-COMPATIBILITY.md) 为准。不得把源码或合成测试视为真实 QQ 协议可用。
 
 ## 与上游的关系
 
@@ -39,6 +39,8 @@
 ./qqbot accounts login --account qq-test
 ./qqbot run --config ./qqbot.json
 ```
+
+Altare Ubuntu 26.04 x64 Sandbox 无需 root、systemd 或 Docker 的完整步骤见 [部署指南](docs/DEPLOYMENT.md)。Linux 用户态后台运行使用 `./scripts/qqbotctl.sh start|stop|restart|status`。跨网扫码的实际限制与本地协议端方案见 [登录网络说明](docs/LOGIN-NETWORK.md)。
 
 首次登录仅接受用户明确授权的测试账号。二维码和凭据不得提交或上传。Desktop 与 CLI 共享 Host；管理 IPC 默认仅本机，Desktop 关闭窗口不拥有账号生命周期。
 

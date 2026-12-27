@@ -232,12 +232,12 @@ public sealed class OneBotApiClientTests
     }
 
     [Fact]
-    public void Validation_RejectsPathTraversalAndNonJsonParameterObjects()
+    public async Task Validation_RejectsPathTraversalAndNonJsonParameterObjects()
     {
         using HttpClient http = new();
         using OneBotApiClient client = new(http, new Uri("http://127.0.0.1:5700/"));
-        Assert.ThrowsAnyAsync<ArgumentException>(() => client.GetAsync("../send_msg"));
-        Assert.ThrowsAnyAsync<ArgumentException>(() => client.PostAsync("send_msg", "not an object"));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.GetAsync("../send_msg"));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.PostAsync("send_msg", "not an object"));
     }
 
     public sealed record Friend([property: JsonPropertyName("user_id")] long UserId, string Nickname);

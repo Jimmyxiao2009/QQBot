@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using RuntimeNativeLibrary = System.Runtime.InteropServices.NativeLibrary;
 
@@ -9,20 +8,22 @@ public static class NativeLoader
 {
     internal const string LibraryEnvironmentVariable = "QQWP_NATIVE_LIBRARY";
     private static readonly Lazy<IntPtr> Handle = new(LoadCore, LazyThreadSafetyMode.ExecutionAndPublication);
-    private static int _resolverInstalled;
+    private static readonly object ResolverGate = new();
+    private static bool _resolverInstalled;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetAbiInfoDelegate(out NativeAbiInfo info);
 
     internal static void Initialize()
     {
-        if (Interlocked.Exchange(ref _resolverInstalled, 1) != 0)
-            return;
-        RuntimeNativeLibrary.SetDllImportResolver(typeof(NativeLoader).Assembly, ResolveDllImport);
+        lock (ResolverGate)
+        {
+            if (_resolverInstalled)
+                return;
+            RuntimeNativeLibrary.SetDllImportResolver(typeof(NativeLoader).Assembly, ResolveDllImport);
+            _resolverInstalled = true;
+        }
     }
-
-    [ModuleInitializer]
-    internal static void InitializeResolver() => Initialize();
 
     private static IntPtr ResolveDllImport(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
     {
@@ -81,7 +82,7 @@ public static class NativeLoader
         {
             foreach (string fileName in NativeProbePlan.FileNames(platform))
             {
-                foreach (string rid in rids.DefaultIfEmpty())
+                foreach (string rid in rids.DefaultIfEmpty(string.Empty))
                 {
                     foreach (string relative in NativeProbePlan.RelativeProbePaths(fileName, rid))
                     {

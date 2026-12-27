@@ -73,7 +73,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public object? CurrentView
     {
         get => _currentView;
-        private set { Set(ref _currentView, value); }
+        set { Set(ref _currentView, value); }
     }
     public NavigationItem? SelectedNavigation
     {
@@ -88,7 +88,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private ManagementConnectionState ConnectionState
     {
         get => _connectionState;
-        private set
+        set
         {
             _connectionState = value;
             OnPropertyChanged(nameof(ConnectionText));

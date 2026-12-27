@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using QQBot.OneBot.Messages;
+using QQBot.OneBot.Operations;
 
 namespace QQBot.OneBot.Api;
 

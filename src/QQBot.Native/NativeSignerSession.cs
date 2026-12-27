@@ -102,6 +102,7 @@ public sealed class NativeSignerSession : IDisposable
             DateTimeOffset now = _timeProvider.GetUtcNow();
             if (_lastRefresh != DateTimeOffset.MinValue && now - _lastRefresh < TimeSpan.FromMinutes(55))
                 return;
+            _ = NativeLoader.EnsureLoaded();
             if (NativeExports.SignerPrepare(_state, Guid, CurrentSeconds(), RandomNumberGenerator.GetBytes(5)) == 0)
                 throw new InvalidOperationException("qqwp_signer_prepare failed.");
             _lastRefresh = now;
