@@ -23,7 +23,7 @@ public static partial class Redaction
         try
         {
             using var document = JsonDocument.Parse(value);
-            return RedactElement(document.RootElement).GetRawText();
+            return JsonSerializer.Serialize(RedactElement(document.RootElement));
         }
         catch (JsonException)
         {

@@ -34,7 +34,7 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopLifetime desktop)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var settings = DesktopSettings.Load();
             var runtime = _runtime ?? new ManagementRuntime(_options, settings);
@@ -60,14 +60,23 @@ public interface IManagementRuntime : IAsyncDisposable
     ManagementIpcClient.ConnectionOptions Options { get; }
 }
 
-internal sealed class ManagementRuntime(ManagementIpcClient.ConnectionOptions options, DesktopSettings settings) : IManagementRuntime
+internal sealed class ManagementRuntime : IManagementRuntime
 {
-    public IMangementClient Client { get; private set; } = new ManagementIpcClient(options);
-    public ManagementIpcClient.ConnectionOptions Options => options;
+    private readonly DesktopSettings _settings;
+
+    public ManagementRuntime(ManagementIpcClient.ConnectionOptions options, DesktopSettings settings)
+    {
+        Options = options;
+        _settings = settings;
+        Client = new ManagementIpcClient(options);
+    }
+
+    public IMangementClient Client { get; private set; }
+    public ManagementIpcClient.ConnectionOptions Options { get; }
 
     public async ValueTask DisposeAsync()
     {
-        settings.Save();
+        _settings.Save();
         await Client.DisposeAsync();
     }
 }

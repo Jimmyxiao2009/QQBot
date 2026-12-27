@@ -48,7 +48,7 @@ public sealed class MessageIdStoreTests
         using var files = new TemporarySqliteDatabase();
         long first;
         long outOfOrder;
-        await using (var store = new SqliteDatabase(files.Path))
+        using (var store = new SqliteDatabase(files.Path))
         {
             var messages = new MessageIdStore(store);
             first = await messages.GetOrCreateAsync("qq-100", "group", "200", 100, 7, 1_700_000_000, "300", CancellationToken.None);
@@ -57,7 +57,7 @@ public sealed class MessageIdStoreTests
             Assert.True(outOfOrder > first);
         }
 
-        await using (var store = new SqliteDatabase(files.Path))
+        using (var store = new SqliteDatabase(files.Path))
         {
             var messages = new MessageIdStore(store);
             Assert.Equal(first, await messages.GetOrCreateAsync("qq-100", "group", "200", 100, 7, 1_700_000_000, "999", CancellationToken.None));
@@ -73,7 +73,7 @@ public sealed class MessageIdStoreTests
     public async Task ConcurrentDuplicateCallsAllocateExactlyOneId()
     {
         using var files = new TemporarySqliteDatabase();
-        await using var database = new SqliteDatabase(files.Path);
+        using var database = new SqliteDatabase(files.Path);
         var store = new MessageIdStore(database);
 
         var ids = await Task.WhenAll(Enumerable.Range(0, 48).Select(index => Task.Run(async () =>
@@ -90,7 +90,7 @@ public sealed class MessageIdStoreTests
     public async Task ConcurrentDistinctKeysReceiveUniquePositiveIds()
     {
         using var files = new TemporarySqliteDatabase();
-        await using var database = new SqliteDatabase(files.Path);
+        using var database = new SqliteDatabase(files.Path);
         var store = new MessageIdStore(database);
 
         var ids = await Task.WhenAll(Enumerable.Range(0, 64).Select(index => Task.Run(async () =>
@@ -104,7 +104,7 @@ public sealed class MessageIdStoreTests
     public async Task SamePeerOnTwoAccountsNeverResolvesAcrossAccounts()
     {
         using var files = new TemporarySqliteDatabase();
-        await using var database = new SqliteDatabase(files.Path);
+        using var database = new SqliteDatabase(files.Path);
         var store = new MessageIdStore(database);
 
         var firstAccountId = await store.GetOrCreateAsync("qq-100", "group", "200", 10, 20, 30, "300", CancellationToken.None);
@@ -124,7 +124,7 @@ public sealed class MessageIdStoreTests
     public async Task UnknownOrNonPositiveIdsResolveToNull(long messageId)
     {
         using var files = new TemporarySqliteDatabase();
-        await using var database = new SqliteDatabase(files.Path);
+        using var database = new SqliteDatabase(files.Path);
         var store = new MessageIdStore(database);
 
         Assert.Null(await store.TryResolveAsync(messageId, CancellationToken.None));
@@ -145,12 +145,12 @@ public sealed class MessageIdStoreTests
             command.ExecuteNonQuery();
         }
 
-        await using (var database = new SqliteDatabase(files.Path))
+        using (var database = new SqliteDatabase(files.Path))
         {
             Assert.Equal(SqliteDatabase.CurrentSchemaVersion, ReadUserVersion(database));
         }
 
-        await using var reopened = new SqliteDatabase(files.Path);
+        using var reopened = new SqliteDatabase(files.Path);
         var store = new MessageIdStore(reopened);
         Assert.True(await store.GetOrCreateAsync("qq-100", "private", "200", 1, 2, 3, "300", CancellationToken.None) > 0);
         Assert.Equal(SqliteDatabase.CurrentSchemaVersion, ReadUserVersion(reopened));
@@ -164,7 +164,7 @@ public sealed class MessageIdStoreTests
     public async Task InitializedDatabaseUsesWalBusyTimeoutAndRequiredIndexes()
     {
         using var files = new TemporarySqliteDatabase();
-        await using var database = new SqliteDatabase(files.Path);
+        using var database = new SqliteDatabase(files.Path);
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA journal_mode;";
@@ -226,7 +226,7 @@ public sealed class MessageIdStoreTests
     {
         using var files = new TemporarySqliteDatabase();
         long next;
-        await using (var database = new SqliteDatabase(files.Path))
+        using (var database = new SqliteDatabase(files.Path))
         {
             var store = new MessageIdStore(database, new MessageIdStoreOptions
             {
@@ -255,7 +255,7 @@ public sealed class MessageIdStoreTests
             Assert.NotNull(await store.TryResolveAsync(next));
         }
 
-        await using var reopened = new SqliteDatabase(files.Path);
+        using var reopened = new SqliteDatabase(files.Path);
         var reopenedStore = new MessageIdStore(reopened);
         Assert.Equal(0, await reopenedStore.CleanupAsync(TimeSpan.FromDays(1), maxRecords: null));
         var afterReopen = await reopenedStore.GetOrCreateAsync("qq-100", "group", "200", 100, 0, 1_700_000_000, "300", CancellationToken.None);
@@ -266,7 +266,7 @@ public sealed class MessageIdStoreTests
     public async Task RetentionCleanupDeletesOnlyExpiredMappings()
     {
         using var files = new TemporarySqliteDatabase();
-        await using var database = new SqliteDatabase(files.Path);
+        using var database = new SqliteDatabase(files.Path);
         var store = new MessageIdStore(database, new MessageIdStoreOptions
         {
             Retention = TimeSpan.FromDays(7),
@@ -293,14 +293,14 @@ public sealed class MessageIdStoreTests
     public async Task MessageContentIsOptInAndBounded()
     {
         using var files = new TemporarySqliteDatabase();
-        await using (var database = new SqliteDatabase(files.Path))
+        using (var database = new SqliteDatabase(files.Path))
         {
             var store = new MessageIdStore(database);
             var id = await store.GetOrCreateAsync("qq-100", "private", "200", 1, 0, 1, "300", "must not be stored", CancellationToken.None);
             Assert.Null((await store.TryResolveAsync(id))!.Content);
         }
 
-        await using (var database = new SqliteDatabase(files.Path))
+        using (var database = new SqliteDatabase(files.Path))
         {
             var store = new MessageIdStore(database, new MessageIdStoreOptions
             {
@@ -318,7 +318,7 @@ public sealed class MessageIdStoreTests
     public async Task IdentityValuesAreStoredAsParametersNotSql()
     {
         using var files = new TemporarySqliteDatabase();
-        await using var database = new SqliteDatabase(files.Path);
+        using var database = new SqliteDatabase(files.Path);
         var store = new MessageIdStore(database);
         const string maliciousPeer = "200'); DROP TABLE message_ids; --";
 
@@ -331,7 +331,7 @@ public sealed class MessageIdStoreTests
     public async Task CancellationIsNotReportedAsSuccessfulResolution()
     {
         using var files = new TemporarySqliteDatabase();
-        await using var database = new SqliteDatabase(files.Path);
+        using var database = new SqliteDatabase(files.Path);
         var store = new MessageIdStore(database);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();

@@ -78,11 +78,12 @@ public static class NativeLoader
             if (!rids.Contains(fallback, StringComparer.OrdinalIgnoreCase))
                 rids.Add(fallback);
 
+        IEnumerable<string> probeRids = rids.Count > 0 ? rids : new List<string> { string.Empty };
         foreach (string root in roots.Distinct(StringComparer.Ordinal))
         {
             foreach (string fileName in NativeProbePlan.FileNames(platform))
             {
-                foreach (string rid in rids.DefaultIfEmpty(string.Empty))
+                foreach (string rid in probeRids)
                 {
                     foreach (string relative in NativeProbePlan.RelativeProbePaths(fileName, rid))
                     {
@@ -97,7 +98,7 @@ public static class NativeLoader
 
     private static IntPtr LoadCore()
     {
-        string explicitLibrary = Environment.GetEnvironmentVariable(LibraryEnvironmentVariable);
+        string? explicitLibrary = Environment.GetEnvironmentVariable(LibraryEnvironmentVariable);
         string[] roots =
         [
             AppContext.BaseDirectory,

@@ -8,11 +8,11 @@ namespace QQBot.Desktop.Infrastructure;
 public static class ManagementApi
 {
     public static Task<JsonElement> SnapshotAsync(IMangementClient client, CancellationToken ct = default)
-        => client.SendAsync("host.snapshot", ct: ct);
+        => client.SendAsync("host.snapshot", cancellationToken: ct);
 
     public static async Task<JsonElement[]> AccountsAsync(IMangementClient client, CancellationToken ct = default)
     {
-        var result = await client.SendAsync("accounts.list", ct: ct).ConfigureAwait(false);
+        var result = await client.SendAsync("accounts.list", cancellationToken: ct).ConfigureAwait(false);
         return JsonLayer.Items(result, "accounts");
     }
 
@@ -21,19 +21,19 @@ public static class ManagementApi
         => client.SendAsync("accounts.add", new
         {
             account = new { id, displayName, uin, enabled, credential },
-        }, ct);
+        }, cancellationToken: ct);
 
     public static Task<JsonElement> AccountCommandAsync(IMangementClient client, string method, string accountId,
         bool restore = false, CancellationToken ct = default)
-        => client.SendAsync(method, new { accountId, restoreSession = restore }, ct);
+        => client.SendAsync(method, new { accountId, restoreSession = restore }, cancellationToken: ct);
 
     public static Task<JsonElement> RemoveAccountAsync(IMangementClient client, string accountId, CancellationToken ct = default)
-        => client.SendAsync("accounts.remove", new { accountId }, ct);
+        => client.SendAsync("accounts.remove", new { accountId }, cancellationToken: ct);
 
     public static async Task<JsonElement[]> ConnectionsAsync(IMangementClient client, string? accountId = null,
         CancellationToken ct = default)
     {
-        var result = await client.SendAsync("connections.list", accountId is null ? null : new { accountId }, ct).ConfigureAwait(false);
+        var result = await client.SendAsync("connections.list", accountId is null ? null : new { accountId }, cancellationToken: ct).ConfigureAwait(false);
         return JsonLayer.Items(result, "connections");
     }
 
@@ -49,25 +49,25 @@ public static class ManagementApi
                 edit.Enabled,
                 accessToken = string.IsNullOrEmpty(edit.AccessToken) ? null : edit.AccessToken,
             },
-        }, ct);
+        }, cancellationToken: ct);
 
     public static Task<JsonElement> ConnectionCommandAsync(IMangementClient client, string method, string id,
         CancellationToken ct = default)
-        => client.SendAsync(method, new { connectionId = id }, ct);
+        => client.SendAsync(method, new { connectionId = id }, cancellationToken: ct);
 
     public static Task<JsonElement> QueryLogsAsync(IMangementClient client, string? level, string? source, string? accountId,
         string? search, int limit, CancellationToken ct = default)
-        => client.SendAsync("logs.query", new { level, source, accountId, search, limit }, ct);
+        => client.SendAsync("logs.query", new { level, source, accountId, search, limit }, cancellationToken: ct);
 
     public static Task<JsonElement> InvokeAsync(IMangementClient client, string accountId, string action, JsonElement parameters,
         string? confirm, CancellationToken ct = default)
-        => client.SendAsync("api.invoke", new { accountId, action, @params = parameters, confirm }, ct);
+        => client.SendAsync("api.invoke", new { accountId, action, @params = parameters, confirm }, cancellationToken: ct);
 
     public static Task<JsonElement> ValidateConfigAsync(IMangementClient client, CancellationToken ct = default)
-        => client.SendAsync("config.validate", ct: ct);
+        => client.SendAsync("config.validate", cancellationToken: ct);
 
     public static Task<JsonElement> ExportConfigAsync(IMangementClient client, CancellationToken ct = default)
-        => client.SendAsync("config.export", ct: ct);
+        => client.SendAsync("config.export", cancellationToken: ct);
 }
 
 public sealed class ConnectionEdit : ObservableObject

@@ -8,14 +8,24 @@ using QQBot.Desktop.Services;
 
 namespace QQBot.Desktop.ViewModels;
 
-public sealed class ApiInvocation(string accountId, string action, string parameters, bool success, string elapsed, DateTimeOffset time) : ObservableObject
+public sealed class ApiInvocation : ObservableObject
 {
-    public string AccountId { get; } = accountId;
-    public string Action { get; } = action;
-    public string Parameters { get; } = parameters;
-    public bool Success { get; } = success;
-    public string Elapsed { get; } = elapsed;
-    public string Timestamp => time.ToLocalTime().ToString("T");
+    public ApiInvocation(string accountId, string action, string parameters, bool success, string elapsed, DateTimeOffset time)
+    {
+        AccountId = accountId;
+        Action = action;
+        Parameters = parameters;
+        Success = success;
+        Elapsed = elapsed;
+        Timestamp = time.ToLocalTime().ToString("T");
+    }
+
+    public string AccountId { get; }
+    public string Action { get; }
+    public string Parameters { get; }
+    public bool Success { get; }
+    public string Elapsed { get; }
+    public string Timestamp { get; }
 }
 
 public sealed class ApiDebuggerViewModel : PageViewModel

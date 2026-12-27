@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using QQBot.Desktop.Views;
 using QQBot.Desktop.ViewModels;
 
 namespace QQBot.Desktop.Services;
@@ -57,7 +58,7 @@ public interface IDesktopFilePicker
 public sealed class DesktopFilePicker : IDesktopFilePicker
 {
     private static Avalonia.Controls.TopLevel? TopLevel =>
-        (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopLifetime)?.MainWindow;
+        (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
 
     public async Task<string?> PickDirectoryAsync(string title)
     {

@@ -68,7 +68,7 @@ public sealed class LogsViewModel : PageViewModel
     }
     public string PauseText => Localization.Get(IsPaused ? "Resume" : "Pause");
     public string PauseMessage => Localization.Get(IsPaused ? "LogsPaused" : "LogsResumed");
-    public string CountText => $"{Localization.Get("LogCount")}: {Items.Count}/{Math.Clamp(settings.LogBufferCapacity, 100, 10000)}";
+    public string CountText => $"{Localization.Get("LogCount")}: {Items.Count}/{Math.Clamp(Settings.LogBufferCapacity, 100, 10000)}";
 
     public LogsViewModel(IMangementClient client, DesktopSettings settings, IDesktopFilePicker files) : base(client)
     {
@@ -177,7 +177,7 @@ public sealed class LogsViewModel : PageViewModel
     private async Task CopyAsync()
     {
         var text = string.Join(Environment.NewLine, FilteredItems.Cast<LogEntry>().Select(x => x.ToRedactedLine()));
-        var top = (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopLifetime)?.MainWindow;
+        var top = (Avalonia.Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         if (top?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
     }
 

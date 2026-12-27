@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using QQBot.Desktop.Infrastructure;
+using QQBot.Desktop.Services;
 
 namespace QQBot.Desktop.Ipc;
 
@@ -12,6 +13,10 @@ public sealed class ManagementIpcClient : IMangementClient
 {
     public const int MaximumFrameBytes = 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        MaxDepth = 64,
+    };
+    private static readonly JsonDocumentOptions DocumentOptions = new()
     {
         MaxDepth = 64,
     };
@@ -133,7 +138,7 @@ public sealed class ManagementIpcClient : IMangementClient
         if (method == "auth" && ConnectionState == ManagementConnectionState.Connecting)
         {
             var authResponse = await ReadFrameAsync(_stream!, cancellationToken).ConfigureAwait(false);
-            using var document = JsonDocument.Parse(authResponse, JsonOptions);
+            using var document = JsonDocument.Parse(authResponse, DocumentOptions);
             var root = document.RootElement;
             if (root.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.False)
                 throw new ManagementRpcException("auth", GetErrorCode(root), GetErrorMessage(root));
@@ -169,7 +174,7 @@ public sealed class ManagementIpcClient : IMangementClient
             while (!cancellationToken.IsCancellationRequested)
             {
                 var frame = await reader.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
-                using var document = JsonDocument.Parse(frame, JsonOptions);
+                using var document = JsonDocument.Parse(frame, DocumentOptions);
                 var root = document.RootElement;
                 if (root.ValueKind != JsonValueKind.Object)
                     throw new JsonException("IPC frame must be a JSON object.");

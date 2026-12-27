@@ -66,7 +66,7 @@ public sealed class OneBotApiDispatcher
         }
     }
 
-    private async ValueTask ExecuteValidatedAsync(string action, ValidatedApiCall call, CancellationToken ct)
+    private async ValueTask<JsonElement?> ExecuteValidatedAsync(string action, ValidatedApiCall call, CancellationToken ct)
     {
         var data = await InvokeAsync(action, call, ct).ConfigureAwait(false);
         if (call.Definition.ResultShape is "null" or "async:null")
@@ -83,6 +83,7 @@ public sealed class OneBotApiDispatcher
             if (data.Value.ValueKind != expectedKind)
                 throw new OneBotOperationException(OneBotRetCodes.OperationFailed, "The Host returned a JSON shape that does not match the OneBot API result.");
         }
+        return data;
     }
 
     private async ValueTask<JsonElement?> InvokeAsync(string action, ValidatedApiCall call, CancellationToken ct)

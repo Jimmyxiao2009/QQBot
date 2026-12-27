@@ -154,27 +154,39 @@ public static class CqCodec
         return builder.ToString();
     }
 
-    public static string EscapeText(string text) => ArgumentNullException.ThrowIfNull(text)
-        .Replace("&", "&amp;", StringComparison.Ordinal)
-        .Replace("[", "&#91;", StringComparison.Ordinal)
-        .Replace("]", "&#93;", StringComparison.Ordinal);
+    public static string EscapeText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Replace("&", "&amp;", StringComparison.Ordinal)
+            .Replace("[", "&#91;", StringComparison.Ordinal)
+            .Replace("]", "&#93;", StringComparison.Ordinal);
+    }
 
-    public static string EscapeParameter(string value) => ArgumentNullException.ThrowIfNull(value)
-        .Replace("&", "&amp;", StringComparison.Ordinal)
-        .Replace("[", "&#91;", StringComparison.Ordinal)
-        .Replace("]", "&#93;", StringComparison.Ordinal)
-        .Replace(",", "&#44;", StringComparison.Ordinal);
+    public static string EscapeParameter(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Replace("&", "&amp;", StringComparison.Ordinal)
+            .Replace("[", "&#91;", StringComparison.Ordinal)
+            .Replace("]", "&#93;", StringComparison.Ordinal)
+            .Replace(",", "&#44;", StringComparison.Ordinal);
+    }
 
-    public static string UnescapeText(string text) => ArgumentNullException.ThrowIfNull(text)
-        .Replace("&#91;", "[", StringComparison.Ordinal)
-        .Replace("&#93;", "]", StringComparison.Ordinal)
-        .Replace("&amp;", "&", StringComparison.Ordinal);
+    public static string UnescapeText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Replace("&#91;", "[", StringComparison.Ordinal)
+            .Replace("&#93;", "]", StringComparison.Ordinal)
+            .Replace("&amp;", "&", StringComparison.Ordinal);
+    }
 
-    public static string UnescapeParameter(string value) => ArgumentNullException.ThrowIfNull(value)
-        .Replace("&#44;", ",", StringComparison.Ordinal)
-        .Replace("&#91;", "[", StringComparison.Ordinal)
-        .Replace("&#93;", "]", StringComparison.Ordinal)
-        .Replace("&amp;", "&", StringComparison.Ordinal);
+    public static string UnescapeParameter(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Replace("&#44;", ",", StringComparison.Ordinal)
+            .Replace("&#91;", "[", StringComparison.Ordinal)
+            .Replace("&#93;", "]", StringComparison.Ordinal)
+            .Replace("&amp;", "&", StringComparison.Ordinal);
+    }
 
     public static MessageSegment[] ParseArray(JsonElement value) => value.ValueKind switch
     {

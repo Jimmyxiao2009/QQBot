@@ -22,16 +22,18 @@ public sealed class ConnectionsViewModel : PageViewModel
         Accounts = accounts;
         accounts.Items.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(SyncAccounts);
         NewCommand = new(() => Editor = NewEditor(), () => !IsBusy);
-        SaveCommand = new AsyncRelayCommand(() => RunAsync(async () =>
-        {
-            if (string.IsNullOrWhiteSpace(Editor.Target))
-                throw new InvalidOperationException(Localization.Get("Target") + " is required.");
-            if (string.IsNullOrWhiteSpace(Editor.AccountId))
-                throw new InvalidOperationException(Localization.Get("BoundAccount") + " is required.");
-            await ManagementApi.SaveConnectionAsync(Client, Editor).ConfigureAwait(true);
-            await LoadAsync().ConfigureAwait(true);
-            Editor = NewEditor();
-        }, "OperationSuccess"));
+        SaveCommand = new AsyncRelayCommand(
+            () => RunAsync(async () =>
+            {
+                if (string.IsNullOrWhiteSpace(Editor.Target))
+                    throw new InvalidOperationException(Localization.Get("Target") + " is required.");
+                if (string.IsNullOrWhiteSpace(Editor.AccountId))
+                    throw new InvalidOperationException(Localization.Get("BoundAccount") + " is required.");
+                await ManagementApi.SaveConnectionAsync(Client, Editor).ConfigureAwait(true);
+                await LoadAsync().ConfigureAwait(true);
+                Editor = NewEditor();
+            }, "OperationSuccess"),
+            () => IsConnected && !IsBusy);
         LifecycleCommand = new(parameter => _ = LifecycleAsync(parameter as string), () => IsConnected && !IsBusy);
         EditCommand = new(parameter =>
         {

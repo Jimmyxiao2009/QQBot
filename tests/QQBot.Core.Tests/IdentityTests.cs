@@ -16,7 +16,7 @@ public class IdentityTests
     [Theory]
     [InlineData("qq-123")]
     [InlineData("bot.one:primary_2")]
-    public void AccountIdRoundTrips(string value) => Assert.Equal(value, AccountId.ParseAccount(value).Value);
+    public void AccountIdRoundTrips(string value) => Assert.Equal(value, ParseAccount(value).Value);
 
     [Theory]
     [InlineData("private:12345")]

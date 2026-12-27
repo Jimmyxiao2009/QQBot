@@ -361,7 +361,7 @@ public static class OneBotApiValidator
         string? flag = null;
         if (parameters.TryGetProperty("anonymous", out anonymous))
         {
-            if (parameters.TryGetProperty("anonymous_flag", out _) || parameters.TryGetProperty("flag", out _)) return;
+            if (parameters.TryGetProperty("anonymous_flag", out _) || parameters.TryGetProperty("flag", out _)) return (null, null);
         }
         if (parameters.TryGetProperty("anonymous_flag", out var canonical)) flag = canonical.GetString();
         else if (parameters.TryGetProperty("flag", out var alias)) flag = alias.GetString();

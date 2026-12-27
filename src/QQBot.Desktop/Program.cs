@@ -1,4 +1,5 @@
 using Avalonia;
+using QQBot.Desktop.Infrastructure;
 using QQBot.Desktop.Ipc;
 
 namespace QQBot.Desktop;

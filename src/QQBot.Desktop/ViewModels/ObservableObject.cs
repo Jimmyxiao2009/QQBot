@@ -35,17 +35,18 @@ public sealed class AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute
     public event EventHandler? CanExecuteChanged;
     public bool CanExecute(object? parameter) => !_running && (canExecute?.Invoke() ?? true);
     public async void Execute(object? parameter) => await ExecuteAsync(parameter);
+    public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 
     public async Task ExecuteAsync(object? parameter = null)
     {
         if (!CanExecute(parameter)) return;
         _running = true;
-        CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+        RaiseCanExecuteChanged();
         try { await execute(); }
         finally
         {
             _running = false;
-            CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+            RaiseCanExecuteChanged();
         }
     }
 }

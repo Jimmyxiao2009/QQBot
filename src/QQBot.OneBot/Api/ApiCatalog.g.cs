@@ -72,25 +72,25 @@ public static class ApiCatalog
         new("set_group_anonymous", "群组匿名", new[] { Id64("group_id"), Flag("enable", "true") }, "null"),
         new("set_group_card", "设置群名片", new[]
         {
-            Id64("group_id"), Id64("user_id"), Text("card", DefaultJson: "\"\"", maximumLength: 255)
+            Id64("group_id"), Id64("user_id"), Text("card", defaultJson: "\"\"", maximumLength: 255)
         }, "null"),
         new("set_group_name", "设置群名", new[] { Id64("group_id"), Text("group_name", maximumLength: 255, nonEmpty: true) }, "null"),
         new("set_group_leave", "退出群组", new[] { Id64("group_id"), Flag("is_dismiss", "false") }, "null"),
         new("set_group_special_title", "设置群组专属头衔", new[]
         {
-            Id64("group_id"), Id64("user_id"), Text("special_title", DefaultJson: "\"\"", maximumLength: 255),
+            Id64("group_id"), Id64("user_id"), Text("special_title", defaultJson: "\"\"", maximumLength: 255),
             new ApiParameterRule("duration", ApiParameterKind.Int32, DefaultJson: "-1", Minimum: -1, Maximum: int.MaxValue)
         }, "null"),
         new("set_friend_add_request", "处理加好友请求", new[]
         {
             Text("flag", maximumLength: 4096, nonEmpty: true), Flag("approve", "true"),
-            Text("remark", DefaultJson: "\"\"", maximumLength: 255)
+            Text("remark", defaultJson: "\"\"", maximumLength: 255)
         }, "null"),
         new("set_group_add_request", "处理加群请求／邀请", new[]
         {
             Text("flag", maximumLength: 4096, nonEmpty: true),
             Text("sub_type", allowed: ["add", "invite"], aliases: ["type"]), Flag("approve", "true"),
-            Text("reason", DefaultJson: "\"\"", maximumLength: 255)
+            Text("reason", defaultJson: "\"\"", maximumLength: 255)
         }, "null"),
         new("get_login_info", "获取登录号信息", Array.Empty<ApiParameterRule>(), "object(user_id:int64,nickname)"),
         new("get_stranger_info", "获取陌生人信息", new[] { Id64("user_id"), Flag("no_cache", "false") }, "object(user_id,nickname,sex,age)"),
@@ -103,9 +103,9 @@ public static class ApiCatalog
         {
             Id64("group_id"), Text("type", allowed: ["talkative", "performer", "legend", "strong_newbie", "emotion", "all"])
         }, "object(group_id,current_talkative?,talkative_list?,performer_list?,legend_list?,strong_newbie_list?,emotion_list?)"),
-        new("get_cookies", "获取 Cookies", new[] { Text("domain", DefaultJson: "\"\"", maximumLength: 253) }, "object(cookies)"),
+        new("get_cookies", "获取 Cookies", new[] { Text("domain", defaultJson: "\"\"", maximumLength: 253) }, "object(cookies)"),
         new("get_csrf_token", "获取 CSRF Token", Array.Empty<ApiParameterRule>(), "object(token:int32)"),
-        new("get_credentials", "获取 QQ 相关接口凭证", new[] { Text("domain", DefaultJson: "\"\"", maximumLength: 253) }, "object(cookies,csrf_token:int32)"),
+        new("get_credentials", "获取 QQ 相关接口凭证", new[] { Text("domain", defaultJson: "\"\"", maximumLength: 253) }, "object(cookies,csrf_token:int32)"),
         new("get_record", "获取语音", new[]
         {
             Resource("file"), Text("out_format", allowed: ["mp3", "amr", "wma", "m4a", "spx", "ogg", "wav", "flac"])

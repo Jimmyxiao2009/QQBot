@@ -9,11 +9,17 @@ using QQBot.Desktop.Services;
 
 namespace QQBot.Desktop.ViewModels;
 
-public sealed class NavigationItem(string key, Func<object> factory)
+public sealed class NavigationItem
 {
-    public string Key { get; } = key;
-    public string Label => Localization.Get(key);
-    public Func<object> Factory { get; } = factory;
+    public NavigationItem(string key, Func<object> factory)
+    {
+        Key = key;
+        Factory = factory;
+    }
+
+    public string Key { get; }
+    public string Label => Localization.Get(Key);
+    public Func<object> Factory { get; }
 }
 
 public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
