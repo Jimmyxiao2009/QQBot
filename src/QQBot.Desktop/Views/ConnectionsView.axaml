@@ -12,8 +12,7 @@
     <Border Classes="card">
       <StackPanel Spacing="10">
         <TextBlock Classes="section" Text="{DynamicResource Connections}" />
-        <DataGrid x:CompileBindings="False" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedConnection, Mode=TwoWay}" Height="230"
-                  EnableRowVirtualization="True" EnableColumnVirtualization="True">
+        <DataGrid x:CompileBindings="False" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedConnection, Mode=TwoWay}" Height="230">
           <DataGrid.Columns>
             <DataGridTextColumn Header="{DynamicResource Transport}" Binding="{Binding Kind}" Width="150" />
             <DataGridTextColumn Header="{DynamicResource Target}" Binding="{Binding Target}" Width="*" />

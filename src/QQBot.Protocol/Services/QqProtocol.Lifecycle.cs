@@ -4,6 +4,7 @@ using QQBot.Core.Protocol;
 using QQBot.Core.State;
 using QQBot.Protocol.Login;
 using QQBot.Protocol.Network;
+using QQBot.Protocol.Services;
 
 namespace QQBot.Protocol;
 

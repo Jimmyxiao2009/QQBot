@@ -20,36 +20,36 @@
           <SolidColorBrush x:Key="DangerBrush" Color="#bd2c2c" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
-      <Style Selector="Border.card">
-        <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-        <Setter Property="CornerRadius" Value="10" />
-        <Setter Property="Padding" Value="18" />
-      </Style>
-      <Style Selector="TextBlock.h1">
-        <Setter Property="FontSize" Value="25" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-      </Style>
-      <Style Selector="TextBlock.muted">
-        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-        <Setter Property="TextWrapping" Value="Wrap" />
-      </Style>
-      <Style Selector="Button">
-        <Setter Property="Padding" Value="12,7" />
-        <Setter Property="Margin" Value="0,0,8,0" />
-      </Style>
-      <Style Selector="TextBox">
-        <Setter Property="Padding" Value="8,6" />
-      </Style>
-      <Style Selector="DataGrid">
-        <Setter Property="AutoGenerateColumns" Value="False" />
-        <Setter Property="CanUserReorderColumns" Value="False" />
-        <Setter Property="GridLinesVisibility" Value="Horizontal" />
-        <Setter Property="IsReadOnly" Value="True" />
-      </Style>
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://QQBot.Desktop/Assets/AppStyles.axaml" />
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="18" />
+    </Style>
+    <Style Selector="TextBlock.h1">
+      <Setter Property="FontSize" Value="25" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="Padding" Value="8,6" />
+    </Style>
+    <Style Selector="DataGrid">
+      <Setter Property="AutoGenerateColumns" Value="False" />
+      <Setter Property="CanUserReorderColumns" Value="False" />
+      <Setter Property="GridLinesVisibility" Value="Horizontal" />
+      <Setter Property="IsReadOnly" Value="True" />
+    </Style>
   </Application.Styles>
 </Application>

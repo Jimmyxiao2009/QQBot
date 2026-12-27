@@ -10,7 +10,7 @@
     <Border Classes="card" IsVisible="{Binding !IsConnected}"><TextBlock Text="{DynamicResource EmptyState}" Classes="muted" /></Border>
     <Border Classes="card">
       <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="*,*,*,**">
+        <Grid ColumnDefinitions="*,*,*,*">
           <TextBox Margin="0,0,6,0" Text="{Binding LevelFilter, Mode=TwoWay}" PlaceholderText="{DynamicResource Level}" />
           <TextBox Grid.Column="1" Margin="0,0,6,0" Text="{Binding SourceFilter, Mode=TwoWay}" PlaceholderText="{DynamicResource Source}" />
           <TextBox Grid.Column="2" Margin="0,0,6,0" Text="{Binding AccountFilter, Mode=TwoWay}" PlaceholderText="{DynamicResource Account}" />
@@ -24,7 +24,7 @@
           <Button Content="{DynamicResource Clear}" Command="{Binding ClearCommand}" />
           <TextBlock Text="{Binding CountText}" VerticalAlignment="Center" Classes="muted" />
         </WrapPanel>
-        <DataGrid x:CompileBindings="False" ItemsSource="{Binding FilteredItems}" Height="410" EnableRowVirtualization="True" EnableColumnVirtualization="True">
+        <DataGrid x:CompileBindings="False" ItemsSource="{Binding FilteredItems}" Height="410">
           <DataGrid.Columns>
             <DataGridTextColumn Header="{DynamicResource Time}" Binding="{Binding Timestamp}" Width="115" />
             <DataGridTextColumn Header="{DynamicResource Level}" Binding="{Binding Level}" Width="80" />

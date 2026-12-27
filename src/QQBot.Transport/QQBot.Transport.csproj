@@ -3,6 +3,9 @@
     <RootNamespace>QQBot.Transport</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.AspNetCore.Builder" />
+    <Using Include="System.Text.Json" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../QQBot.OneBot/QQBot.OneBot.csproj" />
   </ItemGroup>

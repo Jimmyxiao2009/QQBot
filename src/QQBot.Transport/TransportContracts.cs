@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using System.Text.Json;
 using QQBot.OneBot;
 
 namespace QQBot.Transport;
@@ -112,7 +113,7 @@ public sealed class OneBotEventHub : IAsyncDisposable
     }
 }
 
-private sealed record EventSubscription(Channel<JsonElement> Channel, bool DisconnectOnOverflow, Action? OnDrop);
+internal sealed record EventSubscription(Channel<JsonElement> Channel, bool DisconnectOnOverflow, Action? OnDrop);
 
 public sealed class SlowOneBotConsumerException : InvalidOperationException
 {

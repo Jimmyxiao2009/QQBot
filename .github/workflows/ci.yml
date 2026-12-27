@@ -112,7 +112,7 @@ jobs:
           "$exe" config validate --config config.example.json --data-dir "$RUNNER_TEMP/qqbot-config-${{ matrix.rid }}"
           if [[ "${{ matrix.rid }}" == linux-* ]]; then
             bash tests/test-user-space-supervision.sh
-            bash tests/smoke-headless-user-space.sh "$exe"
+            env -u QQWP_NATIVE_LIBRARY bash tests/smoke-headless-user-space.sh "$exe"
           fi
       - name: Build Docker image without publishing
         if: startsWith(matrix.rid, 'linux-')
@@ -121,7 +121,17 @@ jobs:
           platform=linux/amd64
           if [[ "${{ matrix.rid }}" == linux-arm64 ]]; then platform=linux/arm64; fi
           docker build --platform "$platform" --build-arg QQBOT_ARTIFACT_DIR="artifacts/stage/qqbot-headless-${{ matrix.rid }}" -t "qqbot:test-${{ matrix.rid }}" .
-          docker run --rm --platform "$platform" "qqbot:test-${{ matrix.rid }}" version
+          data="$RUNNER_TEMP/qqbot-docker-${{ matrix.rid }}"
+          mkdir -p "$data"
+          cp config.altare.example.json "$data/config.json"
+          docker run --rm --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges \
+            --user "$(id -u):$(id -g)" --platform "$platform" \
+            -v "$data:/data" "qqbot:test-${{ matrix.rid }}" version
+          doctor_json="$(docker run --rm --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges \
+            --user "$(id -u):$(id -g)" --platform "$platform" \
+            -v "$data:/data" "qqbot:test-${{ matrix.rid }}" doctor --data-dir /data --json)"
+          grep -Fq '"status":"ok"' <<< "$doctor_json"
+          grep -Fq '"selfCheckPassed":true' <<< "$doctor_json"
           docker save "qqbot:test-${{ matrix.rid }}" -o "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar"
       - name: Upload artifacts
         if: always()

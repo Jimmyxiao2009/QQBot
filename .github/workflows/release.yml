@@ -121,13 +121,18 @@ jobs:
           if [[ "${{ matrix.rid }}" == linux-arm64 ]]; then platform=linux/arm64; fi
           image="qqbot:${RELEASE_TAG#v}-${{ matrix.rid }}"
           docker build --platform "$platform" --build-arg QQBOT_ARTIFACT_DIR="artifacts/stage/qqbot-headless-${{ matrix.rid }}" -t "$image" .
+          data="$RUNNER_TEMP/qqbot-docker-${{ matrix.rid }}"
+          mkdir -p "$data"
+          cp config.altare.example.json "$data/config.json"
           docker run --rm --platform "$platform" "$image" version
-          doctor_json="$(docker run --rm --platform "$platform" "$image" doctor --data-dir /data --json)"
+          doctor_json="$(docker run --rm --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges \
+            --user "$(id -u):$(id -g)" --platform "$platform" \
+            -v "$data:/data" "$image" doctor --data-dir /data --json)"
           printf '%s\n' "$doctor_json"
           grep -Fq '"status":"ok"' <<< "$doctor_json"
           grep -Fq '"selfCheckPassed":true' <<< "$doctor_json"
           if [[ "${{ matrix.rid }}" == linux-* ]]; then
-            bash tests/smoke-headless-user-space.sh "$headless"
+            env -u QQWP_NATIVE_LIBRARY bash tests/smoke-headless-user-space.sh "$headless"
           fi
           docker save "$image" -o "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar"
       - name: Stage per-RID release artifact

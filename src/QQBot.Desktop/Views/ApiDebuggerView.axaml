@@ -43,7 +43,7 @@
       <Border Classes="card" Grid.ColumnSpan="2" Grid.Row="1" Margin="0,0,0,8">
         <StackPanel Spacing="8">
           <TextBlock Classes="section" Text="{DynamicResource ApiHistory}" />
-          <DataGrid x:CompileBindings="False" ItemsSource="{Binding History}" Height="160" EnableRowVirtualization="True" EnableColumnVirtualization="True">
+          <DataGrid x:CompileBindings="False" ItemsSource="{Binding History}" Height="160">
             <DataGrid.Columns>
               <DataGridTextColumn Header="{DynamicResource Time}" Binding="{Binding Timestamp}" Width="100" />
               <DataGridTextColumn Header="{DynamicResource Account}" Binding="{Binding AccountId}" Width="120" />

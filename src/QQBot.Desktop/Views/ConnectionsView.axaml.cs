@@ -25,7 +25,7 @@ public partial class ConnectionsView : UserControl
             box.Text = string.Empty;
     }
 
-    private void AccessToken_PasswordChanged(object? sender, EventArgs e)
+    private void AccessToken_PasswordChanged(object? sender, TextChangedEventArgs e)
     {
         if (DataContext is ConnectionsViewModel viewModel && sender is TextBox box)
             viewModel.Editor.AccessToken = box.Text ?? string.Empty;

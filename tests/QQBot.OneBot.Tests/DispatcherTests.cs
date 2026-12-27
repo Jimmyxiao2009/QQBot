@@ -639,6 +639,6 @@ public sealed class ResponseEnvelopeTests
     }
 }
 
-private sealed class DefaultUnsupportedOperations : UnsupportedOneBotOperations
+internal sealed class DefaultUnsupportedOperations : UnsupportedOneBotOperations
 {
 }

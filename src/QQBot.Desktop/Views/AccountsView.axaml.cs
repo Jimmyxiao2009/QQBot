@@ -25,7 +25,7 @@ public partial class AccountsView : UserControl
             box.Text = string.Empty;
     }
 
-    private void Credential_PasswordChanged(object? sender, EventArgs e)
+    private void Credential_PasswordChanged(object? sender, TextChangedEventArgs e)
     {
         if (DataContext is AccountsViewModel viewModel && sender is TextBox box)
             viewModel.Credential = box.Text ?? string.Empty;
