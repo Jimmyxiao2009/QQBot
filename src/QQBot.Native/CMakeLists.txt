@@ -64,6 +64,11 @@ add_library(qqwp_native_objects OBJECT
     third_party/micro-ecc/uECC.c
     qqwp_exports.c
     abi.c)
+# Vendored micro-ecc uses GNU inline assembly for its compiler barrier.
+# Keep strict C11 for all other native sources.
+if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$" AND NOT MSVC)
+    set_source_files_properties(third_party/micro-ecc/uECC.c PROPERTIES COMPILE_OPTIONS "-std=gnu11")
+endif()
 # With no explicit type this follows BUILD_SHARED_LIBS.
 add_library(qqwp_native)
 
