@@ -2,7 +2,7 @@
 
 基于 [QQWP](https://github.com/Jimmyxiao2009/QQWP) 独立开发的跨平台 OneBot 11 协议端与管理面板。保留经典 QQ 协议栈和原生 C 签名/加密实现，不依赖官方 QQ 客户端、QQNT、Electron、浏览器或外置 WebUI。
 
-> **开发状态：alpha，尚未完成真实验收。** 构建与测试由 GitHub Actions 执行；真实 QQ 登录、消息收发和跨网扫码未经验证。发行状态以 [GitHub Releases](https://github.com/Jimmyxiao2009/QQBot/releases)、[验收报告](docs/ACCEPTANCE.md) 与 [OneBot 支持矩阵](docs/ONEBOT-COMPATIBILITY.md) 为准。不得把源码或合成测试视为真实 QQ 协议可用。
+> **开发状态：alpha；六平台构建、自动化测试与打包已通过，真实 QQ 登录仍未验证。** 构建与测试由 GitHub Actions 执行；真实 QQ 登录、消息收发和跨网扫码未经验证。发行状态以 [GitHub Releases](https://github.com/Jimmyxiao2009/QQBot/releases)、[验收报告](docs/ACCEPTANCE.md) 与 [OneBot 支持矩阵](docs/ONEBOT-COMPATIBILITY.md) 为准。不得把源码或合成测试视为真实 QQ 协议可用。
 
 ## 与上游的关系
 

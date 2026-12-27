@@ -1,6 +1,6 @@
 # QQBot handoff
 
-Updated: 2026-12-27. Status: active alpha release validation. This file is the continuity entry point for the next agent.
+Updated: 2026-12-27. Status: six-platform CI validation passed; Alpha prerelease publication is the remaining release step. This file is the continuity entry point for the next agent.
 
 ## Non-negotiable constraints
 
@@ -17,7 +17,7 @@ Updated: 2026-12-27. Status: active alpha release validation. This file is the c
 - `upstream/master` retains the reviewed QQWP commit `efb4b78fb1b1b3ff2b0f50d4a82a56d3e46b33fa`.
 - `.upstream/` contains read-only review clones and is ignored by Git.
 - Native C sources are vendored without algorithm translation; licenses preserved.
-- Root target is `net10.0`; Avalonia 12.2.2; Microsoft.Data.Sqlite 11.0.1. Versions require CI compatibility verification.
+- Root target is `net10.0`; Avalonia 12.2.2; Microsoft.Data.Sqlite 11.0.1. These versions passed the six-platform CI build and test matrix.
 
 ## Ownership
 
@@ -48,16 +48,16 @@ Updated: 2026-12-27. Status: active alpha release validation. This file is the c
 ## Resume checklist
 
 1. Read `git status`, recent commits, this file, `ARCHITECTURE-CONTRACT.md`, and `ACCEPTANCE.md`.
-2. Inspect unfinished Timeline tree `tree-c885efd4b00cfcdf`; do not mark tasks done based only on generated files.
+2. Inspect Timeline tree `tree-c2e0705d2bd37870`; do not mark tasks done based only on generated files.
 3. Check agent results and outstanding integration points. Re-run static inspection only; no local compilation.
-4. Reconcile project references and public interfaces, then run GitHub Actions. The private remote exists, but the first CI and CodeQL runs were blocked before job startup by GitHub billing/spending-limit enforcement; see `ACCEPTANCE.md`.
+4. Re-read `ACCEPTANCE.md` for the successful six-platform run, real test counts, package smoke evidence, and remaining real-QQ limits. Do not repeat local compilation.
 5. Record exact CI run URLs/results, platform/RID status and real-QQ blockers.
 6. Review `docs/INDEPENDENT-REVIEW.md` together with `docs/REVIEW-RESOLUTION.md`; the latter records intentional limitations such as the Int64 message-ID extension and unsigned artifacts.
 
 ## Known risks carried from upstream
 
 - UWP dispatcher, storage and DataProtection coupling must be removed, not hidden behind Windows-only builds.
-- Upstream “491 vectors passed” is historical evidence; QQBot has not run them yet.
+- Native CTest passed on all six CI platforms; the downloaded Linux ARM64 doctor self-check ran 491 core checks. This still does not verify QQ login.
 - Existing classic protocol accepts non-TLS TCP by design; certificate validation is never disabled for HTTP resources.
 - Upstream downloads accepted arbitrary domains and could forward cookies; QQBot requires a central SSRF-safe resource service.
 - Group notices, request flags, remote recalls, voice/video, forwarding and other gaps require protocol evidence, not synthetic success.

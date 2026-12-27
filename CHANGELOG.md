@@ -10,6 +10,8 @@
 - 建立消息 ID、有界事件队列、资源安全、凭据存储、管理 IPC、连接启动失败与降级状态契约。
 - 增加静态安全审查、Origin/Host 防护、表单请求支持、快速操作 `auto_escape`、`_async` 有界队列及审查回归测试。
 - 修复 Core/Native/OneBot/SDK/Desktop 首轮编译阻塞，并修复 CLI 事件投影构造器与 Host 配置可空检查。
+- 六平台 GitHub Actions 全部通过原生 CTest、全 solution xUnit、self-contained Headless/Desktop 打包与 packaged smoke；Linux x64 实测 792 个用例发现、791 通过、0 失败、1 个 WebP 用例按构建配置不执行。
+- 修复 SQLite 消息键查重、管理监听回环校验、OneBot 参数校验与 CQ JSON、WebSocket 超时/重连、Windows 原生路径、可执行文件名、macOS bundle 与 chiseled Docker 初始化等集成问题。
 - Avalonia 12 兼容：迁移已移除/重命名的控件 API，保留凭据输入、日志过滤和 Desktop 管理功能。
 - 新增 Linux 用户态 `qqbotctl.sh` 监督器：无需 root、systemd 或 Docker，支持持久数据、崩溃退避恢复、优雅停止、重复启动保护和日志轮转。
 - 新增 Altare 专用配置与部署文档；Linux Headless 可显式使用 AES-GCM key-file 凭据，不强制 Secret Service。
