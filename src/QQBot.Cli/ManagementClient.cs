@@ -15,7 +15,7 @@ public sealed class ManagementClient : IAsyncDisposable
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _pending = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Task _reader;
-    private ManagementException? _receiveError;
+    private volatile ManagementException? _receiveError;
     private long _sequence;
     private bool _authenticated;
 
@@ -65,7 +65,7 @@ public sealed class ManagementClient : IAsyncDisposable
         var id = Interlocked.Increment(ref _sequence).ToString("x");
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = completion;
-        if (Volatile.Read(ref _receiveError) is { } receiveError)
+        if (_receiveError is { } receiveError)
         {
             _pending.TryRemove(id, out _);
             throw receiveError;
