@@ -137,7 +137,7 @@ public sealed class ManagementClient : IAsyncDisposable
         catch (Exception ex)
         {
             var error = ex is ManagementException ? ex : new ManagementException($"Management receive failed: {ex.Message}");
-            Volatile.Write(ref _receiveError, error);
+            _receiveError = error;
             foreach (var pendingRequest in _pending.Values) pendingRequest.TrySetException(error);
             _pending.Clear();
             Disconnected?.Invoke(error);
