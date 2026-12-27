@@ -175,9 +175,9 @@ public sealed class OneBotHttpServer : IAsyncDisposable
             var parsed = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
             foreach (var item in parsed)
                 if (item.Value.Count != 1) throw new JsonException($"Form parameter '{item.Key}' must occur exactly once.");
-            return new FormCollection(parsed);
+            return parsed;
         }
-        return new FormCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>());
+        return FormCollection.Empty;
     }
 
     private static JsonElement BuildParameters(IQueryCollection query, IFormCollection? form)
