@@ -114,9 +114,9 @@ public sealed class ManagementClientTests
         throw new EndOfStreamException();
     }
 
-    private static Task WriteAsync(Stream stream, object value)
+    private static async Task WriteAsync(Stream stream, object value)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(value);
-        return stream.WriteAsync(bytes.Concat(new byte[] { (byte)'\n' }).ToArray());
+        await stream.WriteAsync(bytes.Concat(new byte[] { (byte)'\n' }).ToArray());
     }
 }
