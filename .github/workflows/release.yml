@@ -125,6 +125,9 @@ jobs:
           printf '%s\n' "$doctor_json"
           grep -Fq '"status":"ok"' <<< "$doctor_json"
           grep -Fq '"selfCheckPassed":true' <<< "$doctor_json"
+          if [[ "${{ matrix.rid }}" == linux-* ]]; then
+            bash tests/smoke-headless-user-space.sh "$headless"
+          fi
           docker save "$image" -o "artifacts/packages/qqbot-${{ matrix.rid }}.docker.tar"
       - name: Stage per-RID release artifact
         shell: bash

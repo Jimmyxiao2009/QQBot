@@ -110,7 +110,10 @@ jobs:
           "$exe" version
           "$exe" doctor --data-dir "$RUNNER_TEMP/qqbot-doctor-${{ matrix.rid }}"
           "$exe" config validate --config config.example.json --data-dir "$RUNNER_TEMP/qqbot-config-${{ matrix.rid }}"
-          if [[ "${{ matrix.rid }}" == linux-* ]]; then bash tests/test-user-space-supervision.sh; fi
+          if [[ "${{ matrix.rid }}" == linux-* ]]; then
+            bash tests/test-user-space-supervision.sh
+            bash tests/smoke-headless-user-space.sh "$exe"
+          fi
       - name: Build Docker image without publishing
         if: startsWith(matrix.rid, 'linux-')
         shell: bash
