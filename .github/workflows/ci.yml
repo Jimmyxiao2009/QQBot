@@ -78,7 +78,8 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ matrix.rid }}" == win-* ]]; then
-            echo "QQWP_NATIVE_LIBRARY=$PWD/artifacts/native/${{ matrix.rid }}/bin/qqwp_native.dll" >> "$GITHUB_ENV"
+            native="$(cygpath -w "$PWD/artifacts/native/${{ matrix.rid }}/bin/qqwp_native.dll")"
+            echo "QQWP_NATIVE_LIBRARY=$native" >> "$GITHUB_ENV"
           elif [[ "${{ matrix.rid }}" == osx-* ]]; then
             echo "QQWP_NATIVE_LIBRARY=$PWD/artifacts/native/${{ matrix.rid }}/lib/libqqwp_native.dylib" >> "$GITHUB_ENV"
           else

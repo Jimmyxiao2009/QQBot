@@ -81,6 +81,7 @@ public sealed class ConfigurationLoaderTests
         const string json = """
         {
           "version": 1,
+          "management":{"listen":"tcp:127.0.0.1:6700"},
           "accounts": [{"id":"account-a"}],
           "connections": [{
             "id":"connection-a",
@@ -102,6 +103,7 @@ public sealed class ConfigurationLoaderTests
     private static string ConfigurationWithPostRetry(int maxAttempts) => $$"""
     {
       "version": 1,
+      "management":{"listen":"tcp:127.0.0.1:6700"},
       "accounts": [{"id":"account-a"}],
       "connections": [{
         "id":"connection-a",

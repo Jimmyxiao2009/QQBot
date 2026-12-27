@@ -16,6 +16,13 @@ rm -rf -- "$stage"
 mkdir -p "$stage" "$output"
 cp -a "$publish/." "$stage/"
 cp "$native" "$stage/"
+if [[ "$kind" == headless ]]; then
+  if [[ "$rid" == win-* ]]; then
+    mv "$stage/QQBot.Cli.exe" "$stage/qqbot.exe"
+  else
+    mv "$stage/QQBot.Cli" "$stage/qqbot"
+  fi
+fi
 cp LICENSE "$stage/"
 cp README.md "$stage/"
 cp config.example.json "$stage/"
@@ -44,10 +51,12 @@ esac
 
 if [[ "$kind" == desktop && "$rid" == osx-* ]]; then
   app="${stage}/QQBot.app"
-  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-  cp -a "$stage/." "$app/Contents/MacOS/"
-  cp LICENSE "$app/Contents/Resources/"
-  cat > "$app/Contents/Info.plist" <<'PLIST'
+  bundle="artifacts/stage/.qqbot-desktop-${rid}.app"
+  rm -rf -- "$bundle"
+  mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
+  cp -a "$stage/." "$bundle/Contents/MacOS/"
+  cp LICENSE "$bundle/Contents/Resources/"
+  cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -61,6 +70,7 @@ if [[ "$kind" == desktop && "$rid" == osx-* ]]; then
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+  mv "$bundle" "$app"
   rm -rf "$stage/QQBot.Desktop" "$stage/QQBot.Desktop.dll" "$stage/qqbot" 2>/dev/null || true
   tar -czf "${output}/${name}.tar.gz" -C "$stage" QQBot.app
 else
