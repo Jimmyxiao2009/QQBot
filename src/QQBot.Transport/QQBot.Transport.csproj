@@ -6,6 +6,7 @@
     <Using Include="Microsoft.AspNetCore.Http" />
     <Using Include="Microsoft.AspNetCore.Builder" />
     <Using Include="System.Text.Json" />
+    <Using Include="System.Threading.Channels" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../QQBot.OneBot/QQBot.OneBot.csproj" />
   </ItemGroup>

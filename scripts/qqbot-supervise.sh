@@ -17,26 +17,45 @@ stopping=0
 
 trap 'stopping=1; [[ -z "${child:-}" ]] || kill -TERM "$child" 2>/dev/null || true' TERM INT
 cleanup() {
-  rm -f -- "$pidfile" "$supervisor_pidfile"
+  local current
+  if [[ -f "$supervisor_pidfile" ]]; then
+    current="$(<"$supervisor_pidfile")"
+    [[ "$current" != "$$" ]] || rm -f -- "$supervisor_pidfile"
+  fi
+  if [[ -n "${child:-}" && -f "$pidfile" ]]; then
+    current="$(<"$pidfile")"
+    [[ "$current" != "$child" ]] || rm -f -- "$pidfile"
+  fi
 }
-trap cleanup EXIT
 
 exec 9>"$lockfile"
 if ! flock -n 9; then
   printf 'another supervisor owns %s\n' "$lockfile" >&2
   exit 1
 fi
-printf '%s\n' "$$" > "$supervisor_pidfile"
+# A losing supervisor must never remove the winner's PID files.
+trap cleanup EXIT
+printf '%s\n' "$$" > "$supervisor_pidfile.tmp.$$"
+mv "$supervisor_pidfile.tmp.$$" "$supervisor_pidfile"
+chmod 600 "$supervisor_pidfile"
 
 rotate_output() {
   [[ -f "$output_log" ]] || return 0
   local size
   size="$(wc -c < "$output_log")"
   if (( size > max_log_bytes )); then
-    mv -f -- "$output_log" "$output_log.1"
+    # stdout/stderr already point at this inode; copy-truncate keeps them valid.
+    cp -- "$output_log" "$output_log.1"
     : > "$output_log"
     chmod 600 "$output_log"
   fi
+}
+
+remove_pidfile_if_value() {
+  local current
+  [[ -f "$pidfile" ]] || return 0
+  current="$(<"$pidfile")"
+  [[ "$current" != "$1" ]] || rm -f -- "$pidfile"
 }
 
 while (( stopping == 0 )); do
@@ -44,13 +63,21 @@ while (( stopping == 0 )); do
   printf '%s host starting; restart backoff=%ss\n' "$(date -u +%FT%TZ)" "$delay"
   QQBOT_DATA_DIR="$home" "$binary" run --config "$config" --data-dir "$home" &
   child=$!
-  printf '%s\n' "$child" > "$pidfile.tmp"
-  mv "$pidfile.tmp" "$pidfile"
+  printf '%s\n' "$child" > "$pidfile.tmp.$$"
+  mv "$pidfile.tmp.$$" "$pidfile"
   chmod 600 "$pidfile"
+  (( stopping == 0 )) || kill -TERM "$child" 2>/dev/null || true
+  # A signal interrupts Bash's wait without reaping the child. Keep waiting
+  # until it has actually exited so graceful SQLite/native shutdown completes.
   wait "$child"
   code=$?
+  while (( stopping != 0 )) && kill -0 "$child" 2>/dev/null; do
+    wait "$child"
+    code=$?
+  done
+  finished_child="$child"
   child=""
-  rm -f -- "$pidfile"
+  remove_pidfile_if_value "$finished_child"
   (( stopping == 0 )) || break
   printf '%s host exited code=%s; retrying in %ss\n' "$(date -u +%FT%TZ)" "$code" "$delay"
   sleep "$delay" &

@@ -29,6 +29,8 @@ with open(p,"w") as f:
     json.dump(c,f,indent=2)
 PY
 export QQBOT_HOME="$tmp/data" QQBOT_CONFIG="$tmp/app/qqbot.json" QQBOT_BINARY="$binary"
+# Smoke the native library shipped beside the executable, not a CI build-tree override.
+unset QQWP_NATIVE_LIBRARY
 "$tmp/app/scripts/qqbotctl.sh" start
 "$tmp/app/scripts/qqbotctl.sh" status
 test -f "$tmp/data/management.token"

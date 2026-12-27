@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace QQBot.Transport;
 
-public sealed record HttpListenerConfiguration
+public record HttpListenerConfiguration
 {
     public string Listen { get; init; } = "http://127.0.0.1:5700";
     public string? AccessToken { get; init; }

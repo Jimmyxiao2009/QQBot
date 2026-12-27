@@ -1,11 +1,11 @@
 # QQBot handoff
 
-Updated: 2026-12-26. Status: active alpha development. This file is the continuity entry point for the next agent.
+Updated: 2026-12-27. Status: active alpha release validation. This file is the continuity entry point for the next agent.
 
 ## Non-negotiable constraints
 
 1. No local builds, NuGet restores or SDK installation in this phone workspace. GitHub Actions owns compilation and tests.
-2. No public push/release and no real QQ login. There is no authorization for either.
+2. The user has explicitly authorized public push and Alpha release publication. Real QQ login still requires an authorized account and human scan; never claim it passed without evidence.
 3. Do not modify the QQWP upstream repository. Preserve its UWP/WM compatibility.
 4. Never claim a feature is verified without evidence. Record Passed/Failed/Skipped/Blocked/Not Verified in `ACCEPTANCE.md`.
 5. Secrets, QR codes, session files and private message data never enter Git.
@@ -13,7 +13,7 @@ Updated: 2026-12-26. Status: active alpha development. This file is the continui
 ## Repository state
 
 - Independent Git repository at `/root/workspace/QQBot`, branch `main`.
-- Private remote `origin` is `https://github.com/Jimmyxiao2009/QQBot.git`; branch `main` was pushed at the user's explicit request. Source checkpoint `f5768b3` and later commits use repository-only identity `QQBot Development Agent <qqbot-agent@localhost>`.
+- Public remote `origin` is `https://github.com/Jimmyxiao2009/QQBot.git`; branch `main` and release publication are authorized by the user. Agent commits use repository-only identity `QQBot Development Agent <qqbot-agent@localhost>`.
 - `upstream/master` retains the reviewed QQWP commit `efb4b78fb1b1b3ff2b0f50d4a82a56d3e46b33fa`.
 - `.upstream/` contains read-only review clones and is ignored by Git.
 - Native C sources are vendored without algorithm translation; licenses preserved.

@@ -44,6 +44,14 @@ Altare 示例显式使用：
 
 CLI 会打印 `data/login-qrcodes/qq-test.png` 的路径和阶段，不打印二维码 token。用你有权使用的 QQ 手机版扫码，并在手机上完成所有人工确认/安全验证。二维码文件是临时敏感材料，不应上传到公网、OneBot 或日志。Alpha 尚需人工在登录成功后删除该 PNG：
 
+如果 Sandbox 没有图形文件浏览器，可在本机另开终端下载临时 PNG（替换主机名和用户名）：
+
+```sh
+scp 'USER@SANDBOX:$HOME/qqbot/data/login-qrcodes/qq-test.png' ./qq-test.png
+```
+
+只在受信任的本机打开并扫码，完成后同时删除本机和 Sandbox 的副本。
+
 ```sh
 rm -f "$HOME/qqbot/data/login-qrcodes/qq-test.png"
 ```
@@ -104,12 +112,17 @@ http://127.0.0.1:5700
 
 ```sh
 docker load -i qqbot-linux-x64.docker.tar
+cp config.altare.example.json "$HOME/qqbot/data/config.json"
+chmod 600 "$HOME/qqbot/data/config.json"
 docker run -d --name qqbot --restart unless-stopped \
   --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+  --user "$(id -u):$(id -g)" \
   -v "$HOME/qqbot/data":/data \
   -p 127.0.0.1:5700:5700 \
   qqbot:0.1.0-alpha.1-linux-x64
 ```
+
+`--user` 使用宿主机当前用户的 UID/GID，确保它仍可读写自己的 0700 数据目录；容器不需要 root。镜像默认从 `/data/config.json` 读取配置，因此运行前必须把配置文件放入该目录。
 
 扫码仍需在有权限访问临时二维码文件的情况下进行。镜像不包含登录状态。
 
