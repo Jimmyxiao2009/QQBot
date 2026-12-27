@@ -129,7 +129,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
             LastError = ex.Message;
             _protocolReady.TrySetResult(ex);
             Transition(AccountState.Faulted);
-            _log.Write("error", "account", "Account protocol is unavailable or unconfigured.", new() { ["account"] = Id.Value, ["error"] = ex.Message });
+            _log.Write("error", "account", "Account protocol is unavailable or unconfigured.", new Dictionary<string, string?> { ["account"] = Id.Value, ["error"] = ex.Message });
         }
         finally
         {
@@ -152,7 +152,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
         LastError = ex.Message;
         if (ex is SessionExpiredException) _metrics.SessionExpiration(); else _metrics.LoginFailure();
         Transition(state);
-        _log.Write(noAutomaticRetry ? "error" : "warn", "account", "Login/authentication requires user action; automatic retry stopped.", new() { ["account"] = Id.Value, ["error"] = ex.Message });
+        _log.Write(noAutomaticRetry ? "error" : "warn", "account", "Login/authentication requires user action; automatic retry stopped.", new Dictionary<string, string?> { ["account"] = Id.Value, ["error"] = ex.Message });
     }
 
     private async Task<bool> BackoffAsync(int attempt, CancellationToken ct)
@@ -163,7 +163,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
             LastError = "Reconnect attempts exhausted; automatic retry stopped.";
             Transition(AccountState.Faulted);
             _metrics.LoginFailure();
-            _log.Write("error", "account", LastError, new() { ["account"] = Id.Value });
+            _log.Write("error", "account", LastError, new Dictionary<string, string?> { ["account"] = Id.Value });
             return false;
         }
         ReconnectAttempt = attempt;
@@ -216,7 +216,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
     {
         if (_protocol is null) return;
         try { await _protocol.StopAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(15)); }
-        catch (Exception ex) { _log.Write("warn", "account", "Protocol stop failed.", new() { ["account"] = Id.Value, ["error"] = ex.Message }); }
+        catch (Exception ex) { _log.Write("warn", "account", "Protocol stop failed.", new Dictionary<string, string?> { ["account"] = Id.Value, ["error"] = ex.Message }); }
     }
 
     private async Task PumpProtocolEventsAsync(ChannelReader<BotEvent> events, CancellationToken ct)
@@ -244,7 +244,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
                     if (botEvent is NoticeBotEvent { NoticeKind: BotNoticeKind.KickOffline })
                         Volatile.Read(ref _disconnected)?.TrySetResult(new SessionExpiredException(Id, "Account was kicked offline; a new QR login is required."));
                 }
-                catch (Exception ex) { _log.Write("error", "event", "Host event consumer failed.", new() { ["error"] = ex.Message }); }
+                catch (Exception ex) { _log.Write("error", "event", "Host event consumer failed.", new Dictionary<string, string?> { ["error"] = ex.Message }); }
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -254,7 +254,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
     {
         try { await foreach (var challenge in protocol.ObserveLoginChallengesAsync(ct).WithCancellation(ct)) PublishChallenge(challenge); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception ex) { _log.Write("error", "login", "Login challenge observation failed.", new() { ["account"] = Id.Value, ["error"] = ex.Message }); }
+        catch (Exception ex) { _log.Write("error", "login", "Login challenge observation failed.", new Dictionary<string, string?> { ["account"] = Id.Value, ["error"] = ex.Message }); }
     }
 
     private void PublishChallenge(LoginChallenge challenge)
@@ -281,7 +281,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
     {
         if (!_stateMachine.TryTransition(next)) return;
         _publish(new AccountStateHostEvent(Id, next, LastError));
-        _log.Write("info", "account", "Account state changed.", new() { ["account"] = Id.Value, ["state"] = next.ToString() });
+        _log.Write("info", "account", "Account state changed.", new Dictionary<string, string?> { ["account"] = Id.Value, ["state"] = next.ToString() });
     }
 
     public async ValueTask DisposeAsync()

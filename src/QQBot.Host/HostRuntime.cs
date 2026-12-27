@@ -92,7 +92,7 @@ public sealed class HostRuntime : IAsyncDisposable
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
                     catch (Exception ex)
                     {
-                        Log.Write("error", "account", "Account startup failed; sibling accounts continue independently.", new() { ["account"] = supervisor.Id.Value, ["error"] = ex.Message });
+                        Log.Write("error", "account", "Account startup failed; sibling accounts continue independently.", new Dictionary<string, string?> { ["account"] = supervisor.Id.Value, ["error"] = ex.Message });
                     }
                 });
             await Task.WhenAll(startups);
@@ -120,7 +120,7 @@ public sealed class HostRuntime : IAsyncDisposable
                 foreach (var connection in enabledConnections)
                 {
                     try { await connection.StopAsync(CancellationToken.None); }
-                    catch (Exception stopError) { Log.Write("warn", "connection", "Connection cleanup after startup failure also failed.", new() { ["connection"] = connection.ConnectionId, ["error"] = stopError.Message }); }
+                    catch (Exception stopError) { Log.Write("warn", "connection", "Connection cleanup after startup failure also failed.", new Dictionary<string, string?> { ["connection"] = connection.ConnectionId, ["error"] = stopError.Message }); }
                 }
                 await Task.WhenAll(_supervisors.Values.Select(x => x.StopAsync()));
                 await _management.StopAsync();
@@ -130,7 +130,7 @@ public sealed class HostRuntime : IAsyncDisposable
             {
                 var connectionFailure = item.Error as AggregateException ?? new AggregateException(item.Error);
                 foreach (var ex in connectionFailure.Flatten().InnerExceptions)
-                    Log.Write("error", "connection", "Connection startup failed; sibling connections continue independently.", new() { ["connection"] = item.Connection.ConnectionId, ["error"] = ex.Message });
+                    Log.Write("error", "connection", "Connection startup failed; sibling connections continue independently.", new Dictionary<string, string?> { ["connection"] = item.Connection.ConnectionId, ["error"] = ex.Message });
             }
         }
         catch
@@ -176,7 +176,7 @@ public sealed class HostRuntime : IAsyncDisposable
             managementListen = Configuration.Management.Listen,
             managementTokenFile = Configuration.Management.TokenFile,
             storage = new { accountsDatabase = Path.Combine(AccountStore.RootDirectory, "accounts.db"), schemaVersion = 1 },
-            credentialStore = new { requested = Configuration.Security.CredentialStore, active = Credentials.Mode, headlessKeyFileAllowed = Configuration.Security.AllowHeadlessKeyFile },
+            credentialStore = new { requested = Configuration.Security.CredentialStore, active = Credentials is PlatformCredentialStore platform ? platform.Mode : "unknown", headlessKeyFileAllowed = Configuration.Security.AllowHeadlessKeyFile },
             native = native ?? new { status = "not_configured", message = "No native diagnostics provider registered; native availability is unknown." },
             protocolConfigured = ProtocolConfigured,
             connectionHostsConfigured = _connections.Count,
@@ -261,7 +261,7 @@ public sealed class HostRuntime : IAsyncDisposable
             var existing = await AccountStore.FindAsync(AccountId.Create(account.Id));
             await AccountStore.UpsertAsync(new QQBot.Core.Models.AccountProfile(AccountId.Create(account.Id), existing?.Uin ?? "", account.DisplayName));
         }
-        catch (Exception ex) { Log.Write("error", "storage", "Account metadata persistence failed.", new() { ["account"] = account.Id, ["error"] = ex.Message }); }
+        catch (Exception ex) { Log.Write("error", "storage", "Account metadata persistence failed.", new Dictionary<string, string?> { ["account"] = account.Id, ["error"] = ex.Message }); }
     }
     internal async Task RemoveSupervisorAsync(string id)
     {
@@ -304,7 +304,7 @@ public sealed class HostRuntime : IAsyncDisposable
             connection = ConfigurationLoader.ParseConnection(element.GetRawText());
         else
         {
-            if (element.TryGetProperty("enabled", out var enabledValue) && enabledValue.ValueKind != JsonValueKind.Boolean)
+            if (element.TryGetProperty("enabled", out var enabledValue) && enabledValue.ValueKind != JsonValueKind.True)
                 throw new InvalidOperationException("connection.enabled must be a boolean.");
             connection = new ConnectionConfiguration
             {
@@ -393,7 +393,7 @@ public sealed class HostRuntime : IAsyncDisposable
 
     private void Publish(HostEvent hostEvent)
     {
-        HostEventWriter?.TryWrite(hostEvent);
+        HostEventWriter?.Writer.TryWrite(hostEvent);
         if (_management is null) return;
         switch (hostEvent)
         {

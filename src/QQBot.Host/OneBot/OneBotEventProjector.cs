@@ -6,9 +6,10 @@ using QQBot.Core.Models;
 using QQBot.Core.Protocol;
 using QQBot.Core.Storage;
 using QQBot.Host.Events;
+using QQBot.Host.Resources;
+using QQBot.OneBot;
 using QQBot.OneBot.Events;
 using QQBot.OneBot.Messages;
-using QQBot.Host.Resources;
 using QQBot.Transport;
 
 namespace QQBot.Host.OneBot;

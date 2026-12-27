@@ -22,7 +22,7 @@ internal static class AccessTokenFileReader
                 | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
             if ((mode & groupOrOtherAccess) != 0)
                 throw new InvalidOperationException("Access token file permissions must not grant group or other access (use chmod 600).");
-            if ((mode & UnixFileMode.OwnerRead) == 0)
+            if ((mode & UnixFileMode.UserRead) == 0)
                 throw new InvalidOperationException("Access token file must be readable by its owner (use chmod 600).");
         }
 

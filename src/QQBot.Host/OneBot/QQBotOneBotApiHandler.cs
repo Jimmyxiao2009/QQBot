@@ -38,23 +38,23 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
     public AccountId AccountId => _accountId;
 
     public Task<OneBotResponse> HandleAsync(OneBotRequest request, CancellationToken cancellationToken) =>
-        _dispatcher.HandleAsync(request, cancellationToken);
+        _dispatcher.HandleAsync(request, cancellationToken).AsTask();
 
     public override async ValueTask<JsonElement?> SendPrivateMsgAsync(OneBotSendMessageParameters p, CancellationToken ct) =>
-        await SendAsync(p, ChatId.Private(Number(p.UserId, "user_id")), ct).ConfigureAwait(false);
+        await SendAsync(p, ChatId.Private(ProtocolNumber(p.UserId, "user_id")), ct).ConfigureAwait(false);
 
     public override async ValueTask<JsonElement?> SendGroupMsgAsync(OneBotSendMessageParameters p, CancellationToken ct) =>
-        await SendAsync(p, ChatId.Group(Number(p.GroupId, "group_id")), ct).ConfigureAwait(false);
+        await SendAsync(p, ChatId.Group(ProtocolNumber(p.GroupId, "group_id")), ct).ConfigureAwait(false);
 
     public override ValueTask<JsonElement?> SendMsgAsync(OneBotSendMessageParameters p, CancellationToken ct)
     {
         var chat = p.MessageType switch
         {
-            "private" => ChatId.Private(Number(p.UserId, "user_id")),
-            "group" => ChatId.Group(Number(p.GroupId, "group_id")),
+            "private" => ChatId.Private(ProtocolNumber(p.UserId, "user_id")),
+            "group" => ChatId.Group(ProtocolNumber(p.GroupId, "group_id")),
             _ => throw OneBotMessageConverter.Invalid("send_msg requires message_type 'private' or 'group'.")
         };
-        return SendAsync(p, chat, ct);
+        return new(SendAsync(p, chat, ct));
     }
 
     private async Task<JsonElement?> SendAsync(OneBotSendMessageParameters p, ChatId chat, CancellationToken ct)
@@ -73,10 +73,11 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
         EnsureReceipt(receipt, chat);
         if (receipt.ProtocolKey is null)
             throw Failed("The protocol send succeeded but returned no persistent protocol message key; a stable message_id cannot be issued.");
+        var senderId = await LoginNumberAsync(ct).ConfigureAwait(false);
         var id = await CallAsync(() => _messageIds.GetOrCreateAsync(
             _accountId.Value, chat.IsGroup ? "group" : "private", chat.PeerId,
             receipt.ProtocolKey.Sequence, receipt.ProtocolKey.Random, receipt.ProtocolKey.UnixTimestampSeconds,
-            await LoginNumberAsync(ct).ConfigureAwait(false),
+            senderId,
             rawMessage, ct), ct).ConfigureAwait(false);
         if (id <= 0)
             throw Failed("The persistent message_id is outside the OneBot Int32 range.");
@@ -121,13 +122,13 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
 
     public override async ValueTask<JsonElement?> SetGroupKickAsync(OneBotGroupKickParameters p, CancellationToken ct)
     {
-        await CallAsync(() => _protocol.KickMemberAsync(Number(p.GroupId, "group_id"), Number(p.UserId, "user_id"), p.RejectAddRequest, ct), ct).ConfigureAwait(false);
+        await CallAsync(() => _protocol.KickMemberAsync(ProtocolNumber(p.GroupId, "group_id"), ProtocolNumber(p.UserId, "user_id"), p.RejectAddRequest, ct), ct).ConfigureAwait(false);
         return null;
     }
 
     public override async ValueTask<JsonElement?> SetGroupBanAsync(OneBotGroupBanParameters p, CancellationToken ct)
     {
-        await CallAsync(() => _protocol.SetMemberMuteAsync(Number(p.GroupId, "group_id"), Number(p.UserId, "user_id"), TimeSpan.FromSeconds(p.Duration), ct), ct).ConfigureAwait(false);
+        await CallAsync(() => _protocol.SetMemberMuteAsync(ProtocolNumber(p.GroupId, "group_id"), ProtocolNumber(p.UserId, "user_id"), TimeSpan.FromSeconds(p.Duration), ct), ct).ConfigureAwait(false);
         return null;
     }
 
@@ -136,13 +137,13 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
 
     public override async ValueTask<JsonElement?> SetGroupWholeBanAsync(OneBotGroupToggleParameters p, CancellationToken ct)
     {
-        await CallAsync(() => _protocol.SetGroupMuteAsync(Number(p.GroupId, "group_id"), p.Enable, ct), ct).ConfigureAwait(false);
+        await CallAsync(() => _protocol.SetGroupMuteAsync(ProtocolNumber(p.GroupId, "group_id"), p.Enable, ct), ct).ConfigureAwait(false);
         return null;
     }
 
     public override async ValueTask<JsonElement?> SetGroupAdminAsync(OneBotGroupAdminParameters p, CancellationToken ct)
     {
-        await CallAsync(() => _protocol.SetMemberRoleAsync(Number(p.GroupId, "group_id"), Number(p.UserId, "user_id"), p.Enable ? GroupRole.Admin : GroupRole.Member, ct), ct).ConfigureAwait(false);
+        await CallAsync(() => _protocol.SetMemberRoleAsync(ProtocolNumber(p.GroupId, "group_id"), ProtocolNumber(p.UserId, "user_id"), p.Enable ? GroupRole.Admin : GroupRole.Member, ct), ct).ConfigureAwait(false);
         return null;
     }
 
@@ -151,7 +152,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
 
     public override async ValueTask<JsonElement?> SetGroupCardAsync(OneBotGroupCardParameters p, CancellationToken ct)
     {
-        await CallAsync(() => _protocol.SetMemberCardAsync(Number(p.GroupId, "group_id"), Number(p.UserId, "user_id"), p.Card, ct), ct).ConfigureAwait(false);
+        await CallAsync(() => _protocol.SetMemberCardAsync(ProtocolNumber(p.GroupId, "group_id"), ProtocolNumber(p.UserId, "user_id"), p.Card, ct), ct).ConfigureAwait(false);
         return null;
     }
 
@@ -162,7 +163,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
     {
         if (p.IsDismiss)
             throw OneBotOperationException.Unsupported("IQQProtocol exposes leaving, not dissolving, a group.");
-        await CallAsync(() => _protocol.LeaveGroupAsync(Number(p.GroupId, "group_id"), ct), ct).ConfigureAwait(false);
+        await CallAsync(() => _protocol.LeaveGroupAsync(ProtocolNumber(p.GroupId, "group_id"), ct), ct).ConfigureAwait(false);
         return null;
     }
 
@@ -192,7 +193,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
 
     public override async ValueTask<JsonElement?> GetStrangerInfoAsync(OneBotUserInfoParameters p, CancellationToken ct)
     {
-        var profile = await CallAsync(() => _protocol.GetProfileAsync(Number(p.UserId, "user_id"), ct), ct).ConfigureAwait(false)
+        var profile = await CallAsync(() => _protocol.GetProfileAsync(ProtocolNumber(p.UserId, "user_id"), ct), ct).ConfigureAwait(false)
             ?? throw Failed("The protocol did not return the requested user profile.");
         EnsureAccount(profile.AccountId);
         return JsonSerializer.SerializeToElement(new { user_id = LoginNumber(profile.Uin), nickname = profile.Nickname }, OneBotJson.Options);
@@ -210,7 +211,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
 
     public override async ValueTask<JsonElement?> GetGroupInfoAsync(OneBotGroupInfoParameters p, CancellationToken ct)
     {
-        var group = await CallAsync(() => _protocol.GetGroupAsync(Number(p.GroupId, "group_id"), ct), ct).ConfigureAwait(false)
+        var group = await CallAsync(() => _protocol.GetGroupAsync(ProtocolNumber(p.GroupId, "group_id"), ct), ct).ConfigureAwait(false)
             ?? throw Failed("The protocol did not return the requested group.");
         EnsureAccount(group.AccountId);
         return GroupResult(group);
@@ -228,16 +229,16 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
 
     public override async ValueTask<JsonElement?> GetGroupMemberInfoAsync(OneBotGroupMemberInfoParameters p, CancellationToken ct)
     {
-        var member = await CallAsync(() => _protocol.GetGroupMemberAsync(Number(p.GroupId, "group_id"), Number(p.UserId, "user_id"), ct), ct).ConfigureAwait(false)
+        var member = await CallAsync(() => _protocol.GetGroupMemberAsync(ProtocolNumber(p.GroupId, "group_id"), ProtocolNumber(p.UserId, "user_id"), ct), ct).ConfigureAwait(false)
             ?? throw Failed("The protocol did not return the requested group member.");
         EnsureAccount(member.AccountId);
-        EnsureMember(member, ChatId.Group(Number(p.GroupId, "group_id")));
+        EnsureMember(member, ChatId.Group(ProtocolNumber(p.GroupId, "group_id")));
         return MemberResult(member);
     }
 
     public override async ValueTask<JsonElement?> GetGroupMemberListAsync(OneBotGroupIdParameters p, CancellationToken ct)
     {
-        var groupId = Number(p.GroupId, "group_id");
+        var groupId = ProtocolNumber(p.GroupId, "group_id");
         var members = await CallAsync(() => _protocol.GetGroupMembersAsync(groupId, ct), ct).ConfigureAwait(false);
         return JsonSerializer.SerializeToElement(members.Select(member =>
         {
@@ -397,6 +398,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
 
     private static long Number(long? value, string name) => value is > 0 ? value.Value : throw OneBotMessageConverter.Invalid($"{name} must be positive.");
     private static string Number(long value, string name) => value > 0 ? value.ToString(CultureInfo.InvariantCulture) : throw OneBotMessageConverter.Invalid($"{name} must be positive.");
+    private static string ProtocolNumber(long? value, string name) => Number(Number(value, name), name);
     private static long LoginNumber(string value) => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0
         ? number : throw Failed("The protocol returned a non-canonical QQ number.");
 
@@ -424,7 +426,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
             throw new OneBotOperationException(OneBotRetCodes.SendOutcomeUnknown, "send outcome unknown; do not retry automatically", exception);
         }
         catch (SessionExpiredException exception) { throw Failed(exception.Message); }
-        catch (LoginFailedException exception) { throw Failed("The account login failed."); }
+        catch (LoginFailedException) { throw Failed("The account login failed."); }
         catch (InvalidOperationException exception) { throw Failed(exception.Message); }
     }
 
@@ -442,7 +444,7 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
         {
             throw new OneBotOperationException(OneBotRetCodes.SendOutcomeUnknown, "send outcome unknown; do not retry automatically", exception);
         }
-        catch (SessionExpiredException exception) { throw Failed(exception.Message); }
+        catch (SessionExpiredException) { throw Failed("The saved account session expired."); }
         catch (LoginFailedException) { throw Failed("The account login failed."); }
         catch (InvalidOperationException exception) { throw Failed(exception.Message); }
     }

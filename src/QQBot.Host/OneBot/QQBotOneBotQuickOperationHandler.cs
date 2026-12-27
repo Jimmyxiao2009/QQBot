@@ -59,7 +59,7 @@ public sealed class QQBotOneBotQuickOperationHandler : IOneBotQuickOperationHand
         if (RequiredString(eventPayload, "request_type") != "friend")
             throw OneBotOperationException.Unsupported("Only real friend-request flags are supported by quick operations.");
         var flag = RequiredString(eventPayload, "flag");
-        if (!quickOperation.TryGetProperty("approve", out var approve) || approve.ValueKind != JsonValueKind.Boolean)
+        if (!quickOperation.TryGetProperty("approve", out var approve) || approve.ValueKind != JsonValueKind.True)
             throw new OneBotOperationException(OneBotRetCodes.InvalidRequest, "Friend-request quick operation requires boolean approve.");
         var remark = OptionalString(quickOperation, "remark") ?? string.Empty;
         return await _api.SetFriendAddRequestAsync(new OneBotFriendAddRequestParameters(flag, approve.GetBoolean(), remark), cancellationToken).ConfigureAwait(false);
@@ -88,7 +88,7 @@ public sealed class QQBotOneBotQuickOperationHandler : IOneBotQuickOperationHand
         long? groupId = messageType == "group" ? RequiredInt64(eventPayload, "group_id") : null;
         if (groupId.HasValue && (!record.Key.ChatKind.Equals("group", StringComparison.Ordinal) || record.Key.PeerId != groupId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)))
             throw new OneBotOperationException(OneBotRetCodes.OperationFailed, "Quick operation group does not match the persisted message.");
-        if (!groupId.HasValue && (!record.Key.ChatKind.Equals("private", StringComparison.Ordinal) || record.Key.PeerId != RequiredInt64(eventPayload, "user_id").Value.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+        if (!groupId.HasValue && (!record.Key.ChatKind.Equals("private", StringComparison.Ordinal) || record.Key.PeerId != RequiredInt64(eventPayload, "user_id").ToString(System.Globalization.CultureInfo.InvariantCulture)))
             throw new OneBotOperationException(OneBotRetCodes.OperationFailed, "Quick operation private peer does not match the persisted message.");
 
         JsonElement? lastResult = null;
@@ -96,7 +96,7 @@ public sealed class QQBotOneBotQuickOperationHandler : IOneBotQuickOperationHand
         {
             IReadOnlyList<MessageSegment> segments;
             var autoEscape = quickOperation.TryGetProperty("auto_escape", out var escapeValue) &&
-                escapeValue.ValueKind == JsonValueKind.Boolean && escapeValue.GetBoolean();
+                escapeValue.ValueKind == JsonValueKind.True && escapeValue.GetBoolean();
             try
             {
                 segments = reply.ValueKind switch
@@ -111,7 +111,7 @@ public sealed class QQBotOneBotQuickOperationHandler : IOneBotQuickOperationHand
             {
                 throw new OneBotOperationException(exception.ErrorCode, exception.Message, exception);
             }
-            if (groupId.HasValue && quickOperation.TryGetProperty("at_sender", out var atSender) && atSender.ValueKind == JsonValueKind.Boolean && atSender.GetBoolean())
+            if (groupId.HasValue && quickOperation.TryGetProperty("at_sender", out var atSender) && atSender.ValueKind == JsonValueKind.True && atSender.GetBoolean())
             {
                 var senderId = eventPayload.GetProperty("user_id").GetInt64().ToString(System.Globalization.CultureInfo.InvariantCulture);
                 segments = [.. segments, new MessageSegment("at", new Dictionary<string, JsonElement>(StringComparer.Ordinal)
@@ -132,16 +132,16 @@ public sealed class QQBotOneBotQuickOperationHandler : IOneBotQuickOperationHand
                 ? await _api.SendGroupMsgAsync(send, cancellationToken).ConfigureAwait(false)
                 : await _api.SendPrivateMsgAsync(send, cancellationToken).ConfigureAwait(false);
         }
-        if (quickOperation.TryGetProperty("delete", out var delete) && delete.ValueKind == JsonValueKind.Boolean && delete.GetBoolean())
+        if (quickOperation.TryGetProperty("delete", out var delete) && delete.ValueKind == JsonValueKind.True && delete.GetBoolean())
             await _api.DeleteMsgAsync(new OneBotMessageIdParameters(messageId), cancellationToken).ConfigureAwait(false);
 
         if (groupId.HasValue && (quickOperation.TryGetProperty("kick", out _) || quickOperation.TryGetProperty("ban", out _)))
         {
             var userId = stored.Value.GetProperty("sender").GetProperty("user_id").GetInt64();
             var group = groupId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            if (quickOperation.TryGetProperty("kick", out var kick) && kick.ValueKind == JsonValueKind.Boolean && kick.GetBoolean())
+            if (quickOperation.TryGetProperty("kick", out var kick) && kick.ValueKind == JsonValueKind.True && kick.GetBoolean())
                 await _api.SetGroupKickAsync(new OneBotGroupKickParameters(groupId.Value, userId, false), cancellationToken).ConfigureAwait(false);
-            if (quickOperation.TryGetProperty("ban", out var ban) && ban.ValueKind == JsonValueKind.Boolean && ban.GetBoolean())
+            if (quickOperation.TryGetProperty("ban", out var ban) && ban.ValueKind == JsonValueKind.True && ban.GetBoolean())
             {
                 var duration = 1800;
                 if (quickOperation.TryGetProperty("ban_duration", out var durationElement))

@@ -7,10 +7,10 @@ namespace QQBot.Protocol.Tests.Network;
 public sealed class WtLoginClientTests
 {
     [Fact]
-    public void RestoreSessionReinstallsTransportAuthenticationMaterial()
+    public async Task RestoreSessionReinstallsTransportAuthenticationMaterial()
     {
         var crypto = new TestCrypto();
-        using var transport = new SsoTransport(crypto);
+        await using var transport = new SsoTransport(crypto);
         using var http = new HttpClient(new StubHandler());
         using var login = new WtLoginClient(crypto, transport, http);
         var bundle = new TicketBundle

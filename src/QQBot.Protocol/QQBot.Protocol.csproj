@@ -11,4 +11,7 @@
     <ProjectReference Include="../QQBot.Core/QQBot.Core.csproj" />
     <ProjectReference Include="../QQBot.Native/QQBot.Native.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="QQBot.Protocol.Tests" />
+  </ItemGroup>
 </Project>

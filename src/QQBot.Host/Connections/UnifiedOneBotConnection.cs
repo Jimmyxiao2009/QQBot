@@ -266,7 +266,7 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
             {
                 try
                 {
-                    await endpoint.DisposeAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+                    await endpoint.DisposeAsync().AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {

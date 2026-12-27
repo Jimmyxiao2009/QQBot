@@ -105,7 +105,7 @@ public sealed class LocalManagementServer : IAsyncDisposable
                     TaskContinuationOptions.ExecuteSynchronously);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
-            catch (SocketException ex) when (ct.IsCancellationRequested) { break; }
+            catch (SocketException) when (ct.IsCancellationRequested) { break; }
             catch (ObjectDisposedException) when (ct.IsCancellationRequested) { break; }
         }
     }

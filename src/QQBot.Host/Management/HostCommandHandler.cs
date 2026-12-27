@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using QQBot.Core.Identity;
 using QQBot.Host.Configuration;
@@ -76,15 +77,15 @@ public sealed class HostCommandHandler : IManagementCommandHandler
         var account = new AccountConfiguration { Id = id, DisplayName = GetString(accountElement, "displayName") ?? id };
         if (accountElement.TryGetProperty("enabled", out var enabled))
         {
-            if (enabled.ValueKind != JsonValueKind.Boolean) throw new InvalidOperationException("account.enabled must be a boolean.");
+            if (enabled.ValueKind != JsonValueKind.True) throw new InvalidOperationException("account.enabled must be a boolean.");
             account.Enabled = enabled.GetBoolean();
         }
         try
         {
             if (accountElement.TryGetProperty("secret", out var secret) && secret.ValueKind == JsonValueKind.String)
-                await _runtime.Credentials.SetAsync(id, "login-session", secret.GetString()!, ct);
+                await _runtime.Credentials.SetAsync(id, "login-session", Encoding.UTF8.GetBytes(secret.GetString()!), ct);
             var credential = GetString(accountElement, "credential");
-            if (!string.IsNullOrEmpty(credential)) await _runtime.Credentials.SetAsync(id, "login-session", credential, ct);
+            if (!string.IsNullOrEmpty(credential)) await _runtime.Credentials.SetAsync(id, "login-session", Encoding.UTF8.GetBytes(credential), ct);
             await _runtime.AccountStore.UpsertAsync(new QQBot.Core.Models.AccountProfile(AccountId.Create(id), GetString(accountElement, "uin") ?? "", account.DisplayName), ct);
             _runtime.MutateConfiguration(() => _runtime.Configuration.Accounts.Add(account));
             _runtime.AddSupervisor(account);

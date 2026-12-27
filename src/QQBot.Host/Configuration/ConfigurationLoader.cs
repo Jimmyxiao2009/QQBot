@@ -11,7 +11,7 @@ public static class ConfigurationLoader
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNameCaseInsensitive = true,
-        UnmappedMemberHandling = System.Text.Json.Serialization.UnmappedMemberHandling.Disallow,
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
         ReadCommentHandling = JsonCommentHandling.Disallow,
         AllowTrailingCommas = false,
         Converters = { new StrictEnumConverter() }
@@ -221,7 +221,7 @@ public static class ConfigurationLoader
         }
     }
 
-    private static string Sanitize(string value) => new(value.Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
+    private static string Sanitize(string value) => new string(value.Where(char.IsAsciiLetterOrDigit).ToArray()).ToUpperInvariant();
     private static int? GetInt(string name)
     {
         var raw = Environment.GetEnvironmentVariable(name);

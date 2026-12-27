@@ -67,11 +67,11 @@ public sealed class SqliteAccountStore : IAccountStore, IDisposable
     {
         ArgumentNullException.ThrowIfNull(profile);
         var json = JsonSerializer.Serialize(new ProfileRecord(profile.AccountId.Value, profile.Uin, profile.Nickname, profile.Signature, profile.AvatarUrl));
-        return ExecuteAsync("INSERT INTO account_profiles(id,json) VALUES($id,$json) ON CONFLICT(id) DO UPDATE SET json=excluded.json;", profile.AccountId.Value, json, cancellationToken);
+        return ExecuteAsync("INSERT INTO account_profiles(id,json) VALUES($id,$json) ON CONFLICT(id) DO UPDATE SET json=excluded.json;", profile.AccountId.Value, json, ct: cancellationToken);
     }
 
     public Task DeleteAsync(AccountId accountId, CancellationToken cancellationToken = default) =>
-        ExecuteAsync("DELETE FROM account_profiles WHERE id=$id; DELETE FROM login_sessions WHERE id=$id;", accountId.Value, "", cancellationToken);
+        ExecuteAsync("DELETE FROM account_profiles WHERE id=$id; DELETE FROM login_sessions WHERE id=$id;", accountId.Value, "", ct: cancellationToken);
 
     public async Task SetLoginSessionAsync(AccountId accountId, LoginSessionMetadata session, CancellationToken cancellationToken = default)
     {
@@ -96,7 +96,7 @@ public sealed class SqliteAccountStore : IAccountStore, IDisposable
             var stage = (LoginStage)reader.GetInt32(0);
             var name = reader.IsDBNull(1) ? null : reader.GetString(1);
             var expiresText = reader.IsDBNull(2) ? null : reader.GetString(2);
-            var expires = string.IsNullOrEmpty(expiresText) ? null : DateTimeOffset.Parse(expiresText, System.Globalization.CultureInfo.InvariantCulture);
+            var expires = string.IsNullOrEmpty(expiresText) ? (DateTimeOffset?)null : DateTimeOffset.Parse(expiresText, System.Globalization.CultureInfo.InvariantCulture);
             return new LoginSessionMetadata(accountId, stage, expires, name);
         }
         finally { _gate.Release(); }

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.IO.Compression;
 using QQBot.Protocol.Network;
 using QQBot.Protocol.Wire;
@@ -101,7 +102,7 @@ public sealed class SsoPacketCodecTests
     [Fact]
     public async Task SequenceAllocationIsAtomicAcrossConcurrentCallers()
     {
-        using var transport = new SsoTransport(new TestCrypto());
+        await using var transport = new SsoTransport(new TestCrypto());
         var values = new System.Collections.Concurrent.ConcurrentBag<uint>();
         await Task.WhenAll(Enumerable.Range(0, 512).Select(_ => Task.Run(() => values.Add(transport.NextSequence()))));
         Assert.Equal(512, values.Distinct().Count());
@@ -111,7 +112,7 @@ public sealed class SsoPacketCodecTests
     [Fact]
     public async Task PreCanceledConnectDoesNotOpenSocket()
     {
-        using var transport = new SsoTransport(new TestCrypto());
+        await using var transport = new SsoTransport(new TestCrypto());
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => transport.ConnectAsync(cancellation.Token));

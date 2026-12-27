@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Threading.Channels;
 using QQBot.Core.Events;
 using QQBot.Core.Identity;
@@ -6,6 +7,7 @@ using QQBot.Core.Protocol;
 using QQBot.Core.Security;
 using QQBot.Core.State;
 using QQBot.Core.Storage;
+using QQBot.Protocol.Login;
 using QQBot.Protocol.Network;
 using QQBot.Protocol;
 using Xunit;
@@ -22,7 +24,7 @@ public sealed class QqProtocolTests
         var transport = new FakeTransport();
         await using var protocol = CreateProtocol(transport);
 
-        await protocol.StartAsync(TestContext.Current.CancellationToken);
+        await protocol.StartAsync(CancellationToken.None);
 
         Assert.Equal(AccountState.AwaitingLogin, protocol.State);
         Assert.Equal(0, transport.ConnectCalls);
@@ -53,7 +55,7 @@ public sealed class QqProtocolTests
         credentials.Values[SecureTicketStore.CredentialName] = "not-base64!";
         await using var protocol = CreateProtocol(new FakeTransport(), credentials: credentials);
 
-        var error = await Assert.ThrowsAsync<SessionExpiredException>(() => protocol.StartAsync(TestContext.Current.CancellationToken));
+        var error = await Assert.ThrowsAsync<SessionExpiredException>(() => protocol.StartAsync(CancellationToken.None));
 
         Assert.Equal(Account, error.AccountId);
         Assert.Equal(AccountState.SessionExpired, protocol.State);
@@ -68,8 +70,8 @@ public sealed class QqProtocolTests
         await using var protocol = CreateProtocol(new FakeTransport(),
             () => new FakeTransport(), credentials);
 
-        await Assert.ThrowsAsync<SessionExpiredException>(() => protocol.StartAsync(TestContext.Current.CancellationToken));
-        await protocol.StartAsync(TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<SessionExpiredException>(() => protocol.StartAsync(CancellationToken.None));
+        await protocol.StartAsync(CancellationToken.None);
 
         Assert.Equal(AccountState.AwaitingLogin, protocol.State);
     }
@@ -83,9 +85,9 @@ public sealed class QqProtocolTests
             new FakeAccounts(), credentials, new HttpClient(new ThrowingHandler()));
         await using (protocol)
         {
-            await Assert.ThrowsAsync<SessionExpiredException>(() => protocol.StartAsync(TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<SessionExpiredException>(() => protocol.StartAsync(CancellationToken.None));
 
-            await Assert.ThrowsAsync<HttpRequestException>(() => protocol.BeginLoginAsync(TestContext.Current.CancellationToken));
+            await Assert.ThrowsAsync<HttpRequestException>(() => protocol.BeginLoginAsync(CancellationToken.None));
 
             Assert.Equal(AccountState.Faulted, protocol.State);
         }
@@ -99,9 +101,9 @@ public sealed class QqProtocolTests
         ChatMessage realtime = Message(key, DeliveryKind.Realtime);
         ChatMessage historical = realtime with { DeliveryKind = DeliveryKind.Historical };
 
-        await protocol.PublishMessageAsync(historical, TestContext.Current.CancellationToken);
-        await protocol.PublishMessageAsync(realtime, TestContext.Current.CancellationToken);
-        await protocol.PublishMessageAsync(realtime, TestContext.Current.CancellationToken);
+        await protocol.PublishMessageAsync(historical, CancellationToken.None);
+        await protocol.PublishMessageAsync(realtime, CancellationToken.None);
+        await protocol.PublishMessageAsync(realtime, CancellationToken.None);
 
         BotEvent[] events = Drain(protocol.Events);
         var projected = Assert.IsType<MessageBotEvent>(Assert.Single(events));
@@ -117,8 +119,8 @@ public sealed class QqProtocolTests
         ChatMessage first = Message(key, DeliveryKind.Realtime) with { ProtocolKey = null };
         ChatMessage retry = Message(key, DeliveryKind.Realtime) with { ProtocolKey = null };
 
-        await protocol.PublishMessageAsync(first, TestContext.Current.CancellationToken);
-        await protocol.PublishMessageAsync(retry, TestContext.Current.CancellationToken);
+        await protocol.PublishMessageAsync(first, CancellationToken.None);
+        await protocol.PublishMessageAsync(retry, CancellationToken.None);
 
         Assert.Single(Drain(protocol.Events));
     }
@@ -140,7 +142,7 @@ public sealed class QqProtocolTests
     {
         await using var protocol = CreateProtocol(new FakeTransport());
 
-        await protocol.StopAsync(TestContext.Current.CancellationToken);
+        await protocol.StopAsync(CancellationToken.None);
 
         Assert.Equal(AccountState.Stopped, protocol.State);
         await protocol.Events.Completion.WaitAsync(TimeSpan.FromSeconds(2));
@@ -232,6 +234,7 @@ public sealed class QqProtocolTests
         public void StartHeartbeat() { }
         public void StopHeartbeat() { }
         public void ForceDisconnect(Exception exception) { IsConnected = false; Disconnected?.Invoke(exception); }
+        public void RaisePushReceived(SsoReply reply) => PushReceived?.Invoke(reply);
         public ValueTask DisposeAsync() { IsConnected = false; return ValueTask.CompletedTask; }
     }
 

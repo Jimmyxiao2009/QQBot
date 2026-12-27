@@ -65,7 +65,7 @@ public sealed class BoundedOneBotBackgroundQueue : QQBot.OneBot.IOneBotBackgroun
                 catch (Exception ex)
                 {
                     Interlocked.Increment(ref _failed);
-                    try { _log.Write("error", "onebot.async", "Background OneBot action failed.", new() { ["error"] = ex.Message }); }
+                    try { _log.Write("error", "onebot.async", "Background OneBot action failed.", new Dictionary<string, string?> { ["error"] = ex.Message }); }
                     catch (Exception logError) { System.Diagnostics.Trace.TraceError("Background OneBot log sink failed: " + logError.Message); }
                 }
             }

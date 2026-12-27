@@ -85,11 +85,9 @@ public sealed class HostApplicationBuilder
             SingleReader = false,
             SingleWriter = false
         });
-        var runtime = new HostRuntime(_configuration, _configPath, factory, _protocol is not null || _runtimeProtocol is not null, log, metrics, credentials, accountStore, _connections, _apiInvoker, _nativeDiagnostics, null)
-        {
-            HostEventWriter = channel
-        };
+        var runtime = new HostRuntime(_configuration, _configPath, factory, _protocol is not null || _runtimeProtocol is not null, log, metrics, credentials, accountStore, _connections, _apiInvoker, _nativeDiagnostics, null);
         resolvingRuntime = runtime;
+        runtime.SetEventWriter(channel);
         runtime.ConfigureAccountEventPublisherFactories(_accountEventPublisherFactories);
         foreach (var connectionFactory in _connectionFactories) runtime.RegisterConnection(connectionFactory(runtime));
         runtime.InitializeEventChannel(channel);

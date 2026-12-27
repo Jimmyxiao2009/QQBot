@@ -117,7 +117,7 @@ internal static class TestAsync
         {
             result = await socket.ReceiveAsync(buffer.AsMemory(), cancellationToken);
             if (result.MessageType == WebSocketMessageType.Close)
-                throw new InvalidOperationException($"WebSocket closed: {result.CloseStatus} {result.CloseStatusDescription}");
+                throw new InvalidOperationException($"WebSocket closed: {socket.CloseStatus} {socket.CloseStatusDescription}");
             Assert.Equal(WebSocketMessageType.Text, result.MessageType);
             message.Write(buffer, 0, result.Count);
         } while (!result.EndOfMessage);
