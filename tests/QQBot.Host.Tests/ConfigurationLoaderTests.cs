@@ -32,7 +32,7 @@ public sealed class ConfigurationLoaderTests
     [InlineData("tcp:[::1]:0")]
     public void Invalid_management_ports_are_rejected(string listen)
     {
-        var json = $$"""
+        var json = $$$"""
         {"version":1,"management":{"listen":"{{listen}}"}}
         """;
 
@@ -48,7 +48,7 @@ public sealed class ConfigurationLoaderTests
     [InlineData("tcp:example.com:3100")]
     public void Non_loopback_management_listeners_are_rejected(string listen)
     {
-        var json = $$"""
+        var json = $$$"""
         {"version":1,"management":{"listen":"{{listen}}"}}
         """;
 

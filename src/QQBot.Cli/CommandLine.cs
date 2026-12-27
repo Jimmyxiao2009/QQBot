@@ -43,8 +43,8 @@ public static class CommandLine
         for (var i = 0; i < args.Count; i++)
         {
             var token = args[i];
-            if (token == "--help" or "-h") { help = true; continue; }
-        if (token == "--version" or "-V") { version = true; continue; }
+            if (token is "--help" or "-h") { help = true; continue; }
+            if (token is "--version" or "-V") { version = true; continue; }
         if (!token.StartsWith('-'))
         {
             if (recognized) throw new UsageException($"Unexpected argument '{token}'.");

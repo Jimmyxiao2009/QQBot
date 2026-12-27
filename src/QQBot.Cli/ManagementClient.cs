@@ -43,10 +43,9 @@ public sealed class ManagementClient : IAsyncDisposable
                 throw new AuthenticationException("Host did not confirm management authentication.");
             _authenticated = true;
         }
-        catch (ManagementException ex) when (ex.Code == "authentication_failed" or "authentication_required" or "invalid_frame")
+        catch (ManagementException ex) when (ex.Code is "authentication_failed" or "authentication_required" or "invalid_frame")
         {
             throw new AuthenticationException("Management authentication failed.");
-        }
         }
 
     public Task<JsonElement> RequestAsync(string method, object parameters, CancellationToken cancellationToken = default)

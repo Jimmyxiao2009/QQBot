@@ -3,6 +3,7 @@ using QQBot.Core.Events;
 using QQBot.Core.Identity;
 using QQBot.Core.Models;
 using QQBot.Core.Protocol;
+using QQBot.Core.State;
 using QQBot.Core.Storage;
 using QQBot.Host.Configuration;
 using QQBot.Host.Logging;
@@ -318,7 +319,12 @@ public sealed class OneBotAdapterTests : IDisposable
             Segments = [MessageSegment.Image(MediaReference.Empty)]
         };
         projector.TryPublish(MessageBotEvent.FromMessage(malformed, DateTimeOffset.UtcNow, "bad"));
-        var valid = malformed with { SenderId = "30003", ProtocolKey = key with { Sequence = 10 }, Segments = [MessageSegment.Text("ok")] };
+        var validKey = new ProtocolMessageKey(protocol.AccountId, PeerKind.Private, "20002", 10, 1, 1_700_000_000);
+        var valid = new ChatMessage(protocol.AccountId, validKey.ChatId, "30003", malformed.SentAt)
+        {
+            ProtocolKey = validKey,
+            Segments = [MessageSegment.Text("ok")]
+        };
         projector.TryPublish(MessageBotEvent.FromMessage(valid, DateTimeOffset.UtcNow, "good"));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var payload = await projector.Events.ReadAsync(timeout.Token);
