@@ -97,7 +97,11 @@ public sealed class ReverseWebSocketEndpoint : IAsyncDisposable
             do
             {
                 result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken).ConfigureAwait(false);
-                if (result.MessageType == WebSocketMessageType.Close) return;
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Closing", cancellationToken).ConfigureAwait(false);
+                    return;
+                }
                 if (message.Length + result.Count > _configuration.MaxMessageBytes) throw new InvalidDataException("Reverse API frame exceeds limit.");
                 message.Write(buffer, 0, result.Count);
             } while (!result.EndOfMessage);

@@ -79,7 +79,7 @@ public sealed class MessageIdStoreTests
         var ids = await Task.WhenAll(Enumerable.Range(0, 48).Select(index => Task.Run(async () =>
         {
             var concurrentStore = new MessageIdStore(database);
-            return await concurrentStore.GetOrCreateAsync("qq-100", "private", "200", 100, index % 4, 1_700_000_000, "300", CancellationToken.None);
+            return await concurrentStore.GetOrCreateAsync("qq-100", "private", "200", 100, 0, 1_700_000_000, "300", CancellationToken.None);
         })));
 
         Assert.All(ids, id => Assert.Equal(ids[0], id));

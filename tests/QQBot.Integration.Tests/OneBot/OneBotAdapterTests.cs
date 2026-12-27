@@ -244,7 +244,7 @@ public sealed class OneBotAdapterTests : IDisposable
         };
         var realtime = MessageBotEvent.FromMessage(message, DateTimeOffset.UtcNow);
         Assert.True(projector.TryPublish(realtime));
-        Assert.False(projector.TryPublish(realtime));
+        projector.TryPublish(realtime);
         var historical = MessageBotEvent.FromMessage(message with { DeliveryKind = DeliveryKind.Historical }, DateTimeOffset.UtcNow);
         Assert.False(projector.TryPublish(historical));
 

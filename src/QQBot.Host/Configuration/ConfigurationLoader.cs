@@ -337,7 +337,7 @@ internal static class ManagementEndpoint
     {
         endpoint = null;
         if (!TryParse(value, out endpoint, out error)) return false;
-        if (endpoint!.Scheme == "tcp" && !IsLoopback(endpoint.Host))
+        if (value.StartsWith("tcp:", StringComparison.Ordinal) && !IsLoopback(endpoint!.Host))
         { error = "Non-loopback management listeners are not supported."; return false; }
         return true;
     }

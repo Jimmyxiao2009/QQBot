@@ -40,8 +40,14 @@ public sealed class ReverseTransportTests
                 customHeader = context.Request.Headers["X-Test-Header"].ToString();
                 using var socket = await context.WebSockets.AcceptWebSocketAsync();
                 accepted.TrySetResult(socket);
-                if (attempt > 2) reconnected.TrySetResult();
-                await ReceiveWhenReleasedAsync(context, socket, allowServerReceive.Task);
+                if (attempt > 2)
+                {
+                    reconnected.TrySetResult();
+                    try { await Task.Delay(Timeout.InfiniteTimeSpan, context.RequestAborted); }
+                    catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { }
+                    return;
+                }
+                await CloseWhenReleasedAsync(context, socket, allowServerReceive.Task);
             });
         });
         await using var source = new TestEventSource();
@@ -70,7 +76,6 @@ public sealed class ReverseTransportTests
         Assert.Equal(11, response.RootElement.GetProperty("echo").GetInt32());
 
         allowServerReceive.TrySetResult();
-        await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "retry", CancellationToken.None);
         await reconnected.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await TestAsync.WaitUntilAsync(() => states.States.Any(state => state.Connected), "reverse connected state");
     }
@@ -91,14 +96,14 @@ public sealed class ReverseTransportTests
                 apiRole = context.Request.Headers["X-Client-Role"].ToString();
                 using var socket = await context.WebSockets.AcceptWebSocketAsync();
                 apiAccepted.TrySetResult(socket);
-                await ReceiveWhenReleasedAsync(context, socket, allowServerReceive.Task);
+                await CloseWhenReleasedAsync(context, socket, allowServerReceive.Task);
             }));
             app.Map("/event", branch => branch.Run(async context =>
             {
                 eventRole = context.Request.Headers["X-Client-Role"].ToString();
                 using var socket = await context.WebSockets.AcceptWebSocketAsync();
                 eventAccepted.TrySetResult(socket);
-                await ReceiveWhenReleasedAsync(context, socket, allowServerReceive.Task);
+                await CloseWhenReleasedAsync(context, socket, allowServerReceive.Task);
             }));
         });
         await using var source = new TestEventSource();
@@ -136,18 +141,16 @@ public sealed class ReverseTransportTests
         allowServerReceive.TrySetResult();
     }
 
-    private static async Task ReceiveWhenReleasedAsync(HttpContext context, WebSocket socket, Task release)
+    private static async Task CloseWhenReleasedAsync(HttpContext context, WebSocket socket, Task release)
     {
         try { await release.WaitAsync(context.RequestAborted); }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { return; }
 
-        var buffer = new byte[1024];
         try
         {
-            while (socket.State == WebSocketState.Open)
-                await socket.ReceiveAsync(buffer.AsMemory(), context.RequestAborted);
+            await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "retry", context.RequestAborted);
         }
-        catch (WebSocketException) when (context.RequestAborted.IsCancellationRequested) { }
+        catch (WebSocketException) { }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { }
     }
 }

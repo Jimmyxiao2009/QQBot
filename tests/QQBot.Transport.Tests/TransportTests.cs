@@ -112,7 +112,7 @@ public sealed class TransportTests
         using var response = await client.PostAsync(server.BaseAddress + "/send_private_msg", content);
         response.EnsureSuccessStatusCode();
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("hello", document.RootElement.GetProperty("data").GetProperty("message").GetString());
+        Assert.Equal("[CQ:face,id=1]", document.RootElement.GetProperty("data").GetProperty("message").GetString());
     }
 
     [Fact]

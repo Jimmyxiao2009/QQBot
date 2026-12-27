@@ -22,6 +22,8 @@ public record HttpListenerConfiguration
             throw new InvalidOperationException("OneBot listen must be an absolute http URI (TLS should be terminated by a trusted reverse proxy).");
         if (uri.AbsolutePath != "/")
             throw new InvalidOperationException("OneBot listen URI must not contain a path.");
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+            throw new InvalidOperationException("OneBot listen URI must not contain user information.");
         if (MaxRequestBytes is < 1024 or > 16 * 1024 * 1024)
             throw new InvalidOperationException("MaxRequestBytes must be between 1 KiB and 16 MiB.");
         if (RequestTimeout <= TimeSpan.Zero || RequestTimeout > TimeSpan.FromMinutes(10))

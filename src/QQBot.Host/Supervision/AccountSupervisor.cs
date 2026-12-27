@@ -85,6 +85,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
         Task? challengePump = null;
         try
         {
+            Transition(AccountState.Connecting);
             _protocol = _factory(Id);
             if (_protocol.AccountId != Id) throw new InvalidOperationException("Protocol factory returned an instance for a different account.");
             pumpCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);

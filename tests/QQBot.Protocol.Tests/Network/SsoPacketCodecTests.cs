@@ -68,8 +68,8 @@ public sealed class SsoPacketCodecTests
         responseFrame.U32(0);
         responseFrame.U32(10);
         responseFrame.U8(1);
-        responseFrame.Long(state.D2);
         responseFrame.U8(0);
+        responseFrame.Long(state.D2);
         responseFrame.LongAscii("123456");
         responseFrame.Bytes(plain);
         byte[] responseBytes = responseFrame.ToArray();

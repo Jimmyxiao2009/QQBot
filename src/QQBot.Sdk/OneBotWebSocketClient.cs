@@ -170,9 +170,19 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
                 _sendGate.Release();
             }
 
-            OneBotApiResponse response = await completion.Task
-                .WaitAsync(_options.ApiTimeout, cancellationToken)
-                .ConfigureAwait(false);
+            OneBotApiResponse response;
+            try
+            {
+                response = await completion.Task
+                    .WaitAsync(_options.ApiTimeout, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (TimeoutException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(
+                    $"The OneBot API call '{action}' timed out after {_options.ApiTimeout}.", ex);
+            }
+
             if (response.IsFailed)
             {
                 throw new OneBotApiException(
@@ -278,6 +288,7 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
     {
         ClientWebSocket socket = initialSocket;
         int consecutiveFailures = 0;
+        int connectionAttempt = 1;
         while (!cancellationToken.IsCancellationRequested)
         {
             DateTimeOffset connectedAt = DateTimeOffset.UtcNow;
@@ -327,8 +338,8 @@ public sealed class OneBotWebSocketClient : IAsyncDisposable
                     await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
                     socket = await ConnectAsync(cancellationToken).ConfigureAwait(false);
                     Volatile.Write(ref _socket, socket);
-                    consecutiveFailures++;
-                    RaiseConnected(consecutiveFailures);
+                    connectionAttempt++;
+                    RaiseConnected(connectionAttempt);
                     break;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
