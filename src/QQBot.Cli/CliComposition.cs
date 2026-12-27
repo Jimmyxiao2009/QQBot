@@ -100,11 +100,11 @@ public sealed class CliComposition : IDisposable
             var projector = new OneBotEventProjector(protocol, id, ids, _resources, capacity: 1024,
                 deduplicationWindow: 4096, onError: exception =>
                 runtime.Log.Write("error", "onebot.event", "OneBot event projection failed; the event was isolated.",
-                    new() { ["account"] = id.Value, ["error"] = exception.Message }));
+                    new Dictionary<string, string?> { ["account"] = id.Value, ["error"] = exception.Message }));
             var queue = new BoundedOneBotBackgroundQueue(runtime.Log);
             return new AccountResources(protocol, ids, projector,
                 new QQBotOneBotApiHandler(protocol, id, ids, _resources, queue),
-                new QQBotOneBotQuickOperationHandler(protocol, id, ids, _resources));
+                new QQBotOneBotQuickOperationHandler(protocol, id, ids, _resources), queue);
         })).Value;
     }
 
@@ -119,7 +119,7 @@ public sealed class CliComposition : IDisposable
                 Path.Combine(_dataDirectory, "security", "accounts", hash, "device-material.bin")));
             var crypto = new NativeQqCrypto(signer);
             var protocol = new QqProtocol(id, crypto, () => new SsoTransport(crypto),
-                runtime.AccountStore, runtime.Credentials, _http);
+                runtime.AccountStore, new ProtocolCredentialStore(runtime.Credentials), _http);
             return new ProtocolEntry(signer, protocol);
         })).Value.Protocol;
     }
@@ -153,6 +153,19 @@ public sealed class CliComposition : IDisposable
 
     private sealed record ProtocolEntry(NativeSignerSession Signer, IQQProtocol Protocol);
 
+    private sealed class ProtocolCredentialStore(QQBot.Host.Storage.ISecureCredentialStore inner)
+        : QQBot.Core.Security.ISecureCredentialStore
+    {
+        public Task<string?> GetAsync(AccountId accountId, string credentialName, CancellationToken cancellationToken = default) =>
+            inner.GetAsync(accountId.Value, credentialName, cancellationToken);
+
+        public Task SetAsync(AccountId accountId, string credentialName, string value, CancellationToken cancellationToken = default) =>
+            inner.SetAsync(accountId.Value, credentialName, Encoding.UTF8.GetBytes(value), cancellationToken);
+
+        public Task DeleteAsync(AccountId accountId, string credentialName, CancellationToken cancellationToken = default) =>
+            inner.DeleteAsync(accountId.Value, credentialName, cancellationToken);
+    }
+
     private sealed record AccountResources(IQQProtocol Protocol, MessageIdStore Ids, OneBotEventProjector Projector,
         QQBotOneBotApiHandler Api, QQBotOneBotQuickOperationHandler QuickOperations,
         BoundedOneBotBackgroundQueue BackgroundQueue);
@@ -169,7 +182,7 @@ public sealed class CliComposition : IDisposable
         {
             var level = state.Connected ? "info" : "warn";
             log.Write(level, "connection", state.Error is null ? "Transport state changed." : "Transport reported an error or dropped events.",
-                new() { ["endpoint"] = state.EndpointId, ["kind"] = state.Kind, ["connected"] = state.Connected, ["error"] = state.Error });
+                new Dictionary<string, string?> { ["endpoint"] = state.EndpointId, ["kind"] = state.Kind, ["connected"] = state.Connected ? "true" : "false", ["error"] = state.Error });
         }
     }
 }

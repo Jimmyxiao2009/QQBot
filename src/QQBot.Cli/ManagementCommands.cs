@@ -26,9 +26,9 @@ public static class ManagementCommands
                 composition = CliComposition.Create(context.Builder);
                 ownedRuntime = context.Builder.Build();
                 try { await ownedRuntime.StartAsync(cancellationToken); }
-                catch (Exception ex) when (ex is InvalidOperationException or NativeUnavailableException or DllNotFoundException or BadImageFormatException)
+                catch (Exception startupException) when (startupException is InvalidOperationException or NativeUnavailableException or DllNotFoundException or BadImageFormatException)
                 {
-                    throw new UnavailableException($"The temporary Host could not initialize QQ protocol/native services: {ex.Message}");
+                    throw new UnavailableException($"The temporary Host could not initialize QQ protocol/native services: {startupException.Message}");
                 }
                 stream = await ManagementEndpoint.ConnectAsync(endpoint, cancellationToken);
             }
@@ -46,7 +46,7 @@ public static class ManagementCommands
             client.Notification += item => notifications.Writer.TryWrite(item);
             await client.AuthenticateAsync(ManagementClient.ReadToken(context.Configuration), cancellationToken);
 
-            return await invocation.Command switch
+            return invocation.Command switch
             {
                 CliCommand.Status => await QueryAsync(client, "host.snapshot", new { }, output, cancellationToken),
                 CliCommand.AccountsList => await QueryAsync(client, "accounts.list", new { }, output, cancellationToken),

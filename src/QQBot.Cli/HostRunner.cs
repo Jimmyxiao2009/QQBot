@@ -36,7 +36,7 @@ public static class HostRunner
         var logPump = PumpLogsAsync(runtime, output, stopping.Token);
         try
         {
-            runtime.Log.Write("info", "host", "QQBot Host starting.", new() { ["version"] = "0.1.0-alpha.1", ["config"] = context.ConfigPath });
+            runtime.Log.Write("info", "host", "QQBot Host starting.", new Dictionary<string, string?> { ["version"] = "0.1.0-alpha.1", ["config"] = context.ConfigPath });
             await runtime.StartAsync(stopping.Token);
             runtime.Log.Write("info", "host", "QQBot Host is ready; management IPC is listening.");
             await Task.Delay(Timeout.Infinite, stopping.Token);

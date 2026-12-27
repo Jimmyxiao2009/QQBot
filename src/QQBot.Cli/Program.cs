@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Net.Sockets;
 using System.Text.Json;
 using QQBot.Cli;
 
@@ -25,8 +26,8 @@ public static class Program
         if (invocation.Command == CliCommand.Version || args.Any(x => x is "--version" or "-V"))
         {
             var version = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.1.0-alpha.1";
-            var output = new CliOutput(Console.Out, invocation.Json);
-            output.Result(new { name = "QQBot", version, protocol = "OneBot 11", managementProtocolVersion = 1 });
+            var versionOutput = new CliOutput(Console.Out, invocation.Json);
+            versionOutput.Result(new { name = "QQBot", version, protocol = "OneBot 11", managementProtocolVersion = 1 });
             return ExitCodes.Success;
         }
 
@@ -54,9 +55,14 @@ public static class Program
         {
             return ExitCodes.Cancelled;
         }
+        catch (ManagementException ex)
+        {
+            output.Error(ex.Code ?? "management_error", ex.Message);
+            return ex.ExitCode;
+        }
         catch (CliException ex)
         {
-            output.Error(ex.Code.ToString(), ex.Message);
+            output.Error("cli_error", ex.Message);
             return ex.ExitCode;
         }
         catch (AggregateException ex)
