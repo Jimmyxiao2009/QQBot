@@ -538,8 +538,11 @@ public static class ProtocolDirectory
         byte[] request = JceWriter.BuildRequestDataV3(sequence, servant, function, key, body.ToArray(), packetType);
         SsoReply reply = await transport.SendRequestWithSeqAsync(sequence, command, request, 0, false,
             cancellationToken).ConfigureAwait(false);
-        try { return JceReader.ExtractPayload(reply.Body, responseKey)
-            ?? throw new InvalidDataException("QQ returned an empty JCE payload."); }
+        try
+        {
+            return JceReader.ExtractPayload(reply.Body, responseKey)
+            ?? throw new InvalidDataException("QQ returned an empty JCE payload.");
+        }
         catch (InvalidDataException) when (fallbackToFirstPayload)
         {
             return JceReader.ExtractPayload(reply.Body, null)
