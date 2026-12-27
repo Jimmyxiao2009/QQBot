@@ -33,6 +33,14 @@ export QQBOT_HOME="$tmp/data" QQBOT_CONFIG="$tmp/app/qqbot.json" QQBOT_BINARY="$
 unset QQWP_NATIVE_LIBRARY
 "$tmp/app/scripts/qqbotctl.sh" start
 "$tmp/app/scripts/qqbotctl.sh" status
+for _ in {1..100}; do
+  [[ -f "$tmp/data/management.token" && -d "$tmp/data/storage" ]] && break
+  if ! "$tmp/app/scripts/qqbotctl.sh" status >/dev/null 2>&1; then
+    cat "$tmp/data/supervisor.log" >&2 || true
+    exit 1
+  fi
+  sleep 0.1
+done
 test -f "$tmp/data/management.token"
 test -d "$tmp/data/storage"
 "$tmp/app/scripts/qqbotctl.sh" stop

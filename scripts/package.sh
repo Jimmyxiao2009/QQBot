@@ -77,7 +77,15 @@ else
   if [[ "$rid" == linux-* || "$rid" == osx-* ]]; then
     tar -czf "${output}/${name}.tar.gz" -C "$stage" .
   else
-    (cd "$stage" && zip -qr "${GITHUB_WORKSPACE:-$(pwd)}/${output}/${name}.zip" .)
+    if command -v zip >/dev/null 2>&1; then
+      (cd "$stage" && zip -qr "${GITHUB_WORKSPACE:-$(pwd)}/${output}/${name}.zip" .)
+    elif command -v powershell.exe >/dev/null 2>&1; then
+      powershell.exe -NoProfile -Command \
+        "Compress-Archive -Path '$(cygpath -w "$stage")/*' -DestinationPath '$(cygpath -w "$output/$name.zip")' -Force"
+    else
+      echo "Neither zip nor powershell.exe is available to create the Windows package." >&2
+      exit 1
+    fi
   fi
 fi
 
