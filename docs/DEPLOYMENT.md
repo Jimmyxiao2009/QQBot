@@ -4,13 +4,13 @@
 
 ## 1. Altare Ubuntu 26.04 x64 Sandbox：无需 root、systemd、Docker
 
-以下命令全部在普通用户下执行。假设已下载 `qqbot-headless-linux-x64.tar.gz` 和 `SHA256SUMS`。
+以下命令全部在普通用户下执行。假设已下载 `qqbot-headless-linux-x64.tar.gz` 和对应的 `qqbot-headless-linux-x64.tar.gz.sha256`。
 
 ```sh
 mkdir -p "$HOME/qqbot"
 cd "$HOME/qqbot"
 # 将上一目录下载的两个文件复制到这里后：
-sha256sum -c SHA256SUMS
+sha256sum -c qqbot-headless-linux-x64.tar.gz.sha256
 tar -xzf qqbot-headless-linux-x64.tar.gz
 cp config.altare.example.json qqbot.json
 chmod 700 "$HOME/qqbot" "$HOME/qqbot/data" 2>/dev/null || true
