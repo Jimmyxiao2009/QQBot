@@ -55,12 +55,16 @@ public static class OneBotEventParser
             throw new OneBotProtocolException("An OneBot event must be a JSON object.");
         }
 
-        if (!json.TryGetProperty("time", out JsonElement time) || !time.TryGetInt64(out long timestamp))
+        if (!json.TryGetProperty("time", out JsonElement time)
+            || time.ValueKind != JsonValueKind.Number
+            || !time.TryGetInt64(out long timestamp))
         {
             throw new OneBotProtocolException("An OneBot event requires an int64 'time' field.");
         }
 
-        if (!json.TryGetProperty("self_id", out JsonElement selfId) || !selfId.TryGetInt64(out long robotId))
+        if (!json.TryGetProperty("self_id", out JsonElement selfId)
+            || selfId.ValueKind != JsonValueKind.Number
+            || !selfId.TryGetInt64(out long robotId))
         {
             throw new OneBotProtocolException("An OneBot event requires an int64 'self_id' field.");
         }

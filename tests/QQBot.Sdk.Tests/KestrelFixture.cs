@@ -19,6 +19,9 @@ internal sealed class KestrelFixture : IAsyncDisposable
 
     public Uri BaseAddress { get; private set; } = null!;
 
+    public static Uri WebSocketUri(Uri httpBaseAddress, string path) =>
+        new UriBuilder(httpBaseAddress) { Scheme = "ws", Path = path }.Uri;
+
     public static async Task<KestrelFixture> StartAsync(Action<WebApplication> configure)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder();

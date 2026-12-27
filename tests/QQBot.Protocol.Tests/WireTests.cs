@@ -45,7 +45,7 @@ public sealed class WireTests
         w.Tlv(7, new byte[] { 0xAA, 0xBB });
         byte[] bytes = w.ToArray();
         Assert.Equal(new byte[] { 0x12, 0x34, 1, 2, 3, 4, 0, 7, 0, 2, 0xAA, 0xBB }, bytes);
-        Assert.True(ByteReader.FindTlv(bytes, 7, out var value));
+        Assert.True(ByteReader.FindTlv(bytes[6..], 7, out var value));
         Assert.Equal(new byte[] { 0xAA, 0xBB }, value);
         var reader = new ByteReader(bytes, 2, 4);
         Assert.Equal(0x01020304u, reader.U32());
@@ -115,7 +115,9 @@ public sealed class WireTests
         Assert.Equal(url, ImageAddress.NormalizeCacheKey(url + "&rkey=old&rf=1"));
         Assert.NotEqual(url, ImageAddress.NormalizeCacheKey(url.ToLowerInvariant()));
         Assert.Equal("new", ImageUrl.NormalizeRKeyValue("&rkey=new&x=1"));
-        Assert.Equal(url, ImageUrl.RefreshNtImageUrl(url + "&rkey=old", "fresh"));
+        string refreshed = ImageUrl.RefreshNtImageUrl(url + "&rkey=old", "fresh");
+        Assert.Equal(url + "&rkey=fresh", refreshed);
+        Assert.Equal(url, ImageAddress.NormalizeCacheKey(refreshed));
         Assert.Equal("?a=1&b=2", ImageUrl.AppendQuery("https://example.org", "?a=1&b=2"));
     }
 }

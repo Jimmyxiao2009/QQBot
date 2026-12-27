@@ -63,7 +63,9 @@ public sealed class ManagementClientTests
     [Fact]
     public async Task RejectsOversizedIncomingFrame()
     {
-        var stream = new MemoryStream(Encoding.UTF8.GetBytes(new string('x', 2048) + "\n"));
+        using var stream = new MemoryStream();
+        stream.Write(Encoding.UTF8.GetBytes(new string('x', 2048) + "\n"));
+        stream.Position = 0;
         await using var client = new ManagementClient(stream, 1024, TimeSpan.FromSeconds(5));
         var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         client.Disconnected += _ => disconnected.TrySetResult();

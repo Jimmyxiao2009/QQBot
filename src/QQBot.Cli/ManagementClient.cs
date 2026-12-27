@@ -15,6 +15,7 @@ public sealed class ManagementClient : IAsyncDisposable
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _pending = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Task _reader;
+    private ManagementException? _receiveError;
     private long _sequence;
     private bool _authenticated;
 
@@ -24,7 +25,10 @@ public sealed class ManagementClient : IAsyncDisposable
         _stream = stream ?? throw new ArgumentNullException(nameof(stream));
         _maxFrameBytes = maxFrameBytes;
         Timeout = timeout;
-        _reader = ReadLoopAsync(_lifetime.Token);
+        // A MemoryStream or already-buffered socket can complete ReadAsync
+        // synchronously. Start on the worker pool so callers can subscribe to
+        // notifications before the first frame is processed.
+        _reader = Task.Run(() => ReadLoopAsync(_lifetime.Token));
     }
 
     public TimeSpan Timeout { get; }
@@ -61,6 +65,11 @@ public sealed class ManagementClient : IAsyncDisposable
         var id = Interlocked.Increment(ref _sequence).ToString("x");
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = completion;
+        if (Volatile.Read(ref _receiveError) is { } receiveError)
+        {
+            _pending.TryRemove(id, out _);
+            throw receiveError;
+        }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         timeout.CancelAfter(Timeout);
         try
@@ -128,6 +137,7 @@ public sealed class ManagementClient : IAsyncDisposable
         catch (Exception ex)
         {
             var error = ex is ManagementException ? ex : new ManagementException($"Management receive failed: {ex.Message}");
+            Volatile.Write(ref _receiveError, error);
             foreach (var pendingRequest in _pending.Values) pendingRequest.TrySetException(error);
             _pending.Clear();
             Disconnected?.Invoke(error);

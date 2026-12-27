@@ -31,7 +31,7 @@ public sealed class OneBotWebSocketClientTests
             }));
 
         await using OneBotWebSocketClient client = new(
-            new Uri(server.BaseAddress, "ws/api"),
+            KestrelFixture.WebSocketUri(server.BaseAddress, "ws/api"),
             "secret-token");
         client.EventReceived += (_, args) => eventReceived.TrySetResult(args.Event);
         await client.StartAsync();
@@ -92,7 +92,7 @@ public sealed class OneBotWebSocketClientTests
                 await WebSocketTestHelpers.WaitForCloseAsync(socket);
             }));
 
-        await using OneBotWebSocketClient client = new(new Uri(server.BaseAddress, "ws/api"));
+        await using OneBotWebSocketClient client = new(KestrelFixture.WebSocketUri(server.BaseAddress, "ws/api"));
         await client.StartAsync();
         using JsonDocument structuredEcho = JsonDocument.Parse("""{ "nested": [1, 2], "text": "原样" }""");
 
@@ -132,7 +132,7 @@ public sealed class OneBotWebSocketClientTests
                 await WebSocketTestHelpers.WaitForCloseAsync(socket);
             }));
 
-        await using OneBotWebSocketClient client = new(new Uri(server.BaseAddress, "ws/api"));
+        await using OneBotWebSocketClient client = new(KestrelFixture.WebSocketUri(server.BaseAddress, "ws/api"));
         await client.StartAsync();
         OneBotApiException exception = await Assert.ThrowsAsync<OneBotApiException>(() =>
             client.CallAsync("get_user_info", new { user_id = -1 }));
@@ -160,7 +160,7 @@ public sealed class OneBotWebSocketClientTests
                 await WebSocketTestHelpers.WaitForCloseAsync(socket);
             }));
 
-        await using OneBotWebSocketClient client = new(new Uri(server.BaseAddress, "ws/api"));
+        await using OneBotWebSocketClient client = new(KestrelFixture.WebSocketUri(server.BaseAddress, "ws/api"));
         await client.StartAsync();
         using JsonDocument echo = JsonDocument.Parse("""{"a":1.0,"n":1e0,"big":1000000000000000000000000000000,"b":2}""");
 
@@ -198,7 +198,7 @@ public sealed class OneBotWebSocketClientTests
 
         await using OneBotWebSocketClient client = new(new OneBotWebSocketOptions
         {
-            Uri = new Uri(server.BaseAddress, "ws/api"),
+            Uri = KestrelFixture.WebSocketUri(server.BaseAddress, "ws/api"),
             Mode = OneBotWebSocketMode.Reverse,
             Role = OneBotWebSocketRole.Universal,
             AccessToken = "reverse-token",
@@ -238,7 +238,7 @@ public sealed class OneBotWebSocketClientTests
 
         await using OneBotWebSocketClient client = new(new OneBotWebSocketOptions
         {
-            Uri = new Uri(server.BaseAddress, "ws/api"),
+            Uri = KestrelFixture.WebSocketUri(server.BaseAddress, "ws/api"),
             InitialReconnectDelay = TimeSpan.FromMilliseconds(20),
             MaxReconnectDelay = TimeSpan.FromMilliseconds(200),
             StableConnectionResetDelay = TimeSpan.FromMinutes(1)
@@ -279,7 +279,7 @@ public sealed class OneBotWebSocketClientTests
                 await WebSocketTestHelpers.WaitForCloseAsync(socket);
             }));
 
-        await using OneBotWebSocketClient client = new(new Uri(server.BaseAddress, "ws/api"));
+        await using OneBotWebSocketClient client = new(KestrelFixture.WebSocketUri(server.BaseAddress, "ws/api"));
         await client.StartAsync();
         using CancellationTokenSource cancellation = new();
         Task<OneBotApiResponse> canceledCall = client.CallAsync("slow", cancellationToken: cancellation.Token);
@@ -313,7 +313,7 @@ public sealed class OneBotWebSocketClientTests
 
         await using OneBotWebSocketClient client = new(new OneBotWebSocketOptions
         {
-            Uri = new Uri(server.BaseAddress, "ws/api"),
+            Uri = KestrelFixture.WebSocketUri(server.BaseAddress, "ws/api"),
             ApiTimeout = TimeSpan.FromMilliseconds(100)
         });
         await client.StartAsync();
@@ -339,7 +339,7 @@ public sealed class OneBotWebSocketClientTests
                 peerClosed.SetResult();
             }));
 
-        OneBotWebSocketClient client = new(new Uri(server.BaseAddress, "ws/api"));
+        OneBotWebSocketClient client = new(KestrelFixture.WebSocketUri(server.BaseAddress, "ws/api"));
         await client.StartAsync();
         Task<OneBotApiResponse> pending = client.CallAsync("slow");
         await requestReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));

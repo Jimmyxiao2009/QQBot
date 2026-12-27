@@ -71,6 +71,7 @@ public sealed class OneBotHttpServer : IAsyncDisposable
             await next(context);
         });
         app.MapGet("/{action}", HandleGetAsync);
+        app.MapGet("/", HandleGetAsync);
         app.MapPost("/{action}", HandlePostAsync);
         app.MapMethods("/{**path}", new[] { "PUT", "DELETE", "PATCH" }, context =>
         {
@@ -169,15 +170,9 @@ public sealed class OneBotHttpServer : IAsyncDisposable
     {
         if (context.Request.HasFormContentType)
         {
-            using var buffer = new MemoryStream();
-            var chunk = new byte[8192];
-            int count;
-            while ((count = await context.Request.Body.ReadAsync(chunk, context.RequestAborted).ConfigureAwait(false)) > 0)
-            {
-                if (buffer.Length + count > 1024 * 1024) throw new InvalidDataException("Form body exceeds 1 MiB.");
-                buffer.Write(chunk, 0, count);
-            }
-            var parsed = QueryHelpers.ParseQuery(Encoding.UTF8.GetString(buffer.ToArray()));
+            // Authentication may already have inspected the form token. Reuse the
+            // cached form instead of consuming the request body a second time.
+            var parsed = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
             foreach (var item in parsed)
                 if (item.Value.Count != 1) throw new JsonException($"Form parameter '{item.Key}' must occur exactly once.");
             return new FormCollection(parsed);

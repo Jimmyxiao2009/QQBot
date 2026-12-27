@@ -98,6 +98,7 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         ArgumentNullException.ThrowIfNull(botEvent);
         if (botEvent.AccountId != _accountId || botEvent.DeliveryKind != DeliveryKind.Realtime) return false;
+        if (botEvent is not (MessageBotEvent or NoticeBotEvent { NoticeKind: BotNoticeKind.FriendRequest })) return false;
         if (!_ingress.Writer.TryWrite(botEvent))
         {
             if (!_ingress.Reader.TryRead(out _)) return false;

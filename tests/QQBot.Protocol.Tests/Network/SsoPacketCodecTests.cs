@@ -9,7 +9,7 @@ namespace QQBot.Protocol.Tests.Network;
 public sealed class SsoPacketCodecTests
 {
     [Fact]
-    public async Task LoginPacketRoundTripsWithoutChangingProtocolFields()
+    public async Task LoginPacketPreservesRequestFieldsAndDecodesMatchingResponse()
     {
         var crypto = new TestCrypto();
         var state = new SsoPacketState
@@ -30,7 +30,52 @@ public sealed class SsoPacketCodecTests
         Assert.Equal((uint)frame.Length, BinaryPrimitives.ReadUInt32BigEndian(frame));
         Assert.Equal(10u, BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(4, 4)));
         Assert.Equal(1, frame[8]);
-        SsoReply reply = SsoPacketCodec.Decode(frame, _ => frame[17..]);
+
+        var outer = new ByteReader(frame);
+        outer.Skip(4 + 4 + 1);
+        Assert.Equal(state.Tgt, outer.Long());
+        Assert.Equal(0, outer.U8());
+        Assert.Equal("123456", ProtocolAscii.GetString(outer.Long()));
+        byte[] requestPlain = outer.Take(outer.Remaining);
+        var requestHeader = new ByteReader(requestPlain);
+        uint requestHeaderLength = requestHeader.U32();
+        Assert.Equal(42u, requestHeader.U32());
+        Assert.Equal(QqProfile.SubAppId, requestHeader.U32());
+        Assert.Equal(QqProfile.SubAppId, requestHeader.U32());
+        requestHeader.Skip(12);
+        Assert.Equal(state.Tgt, requestHeader.Long());
+        Assert.Equal("wtlogin.login", ProtocolAscii.GetString(requestHeader.Long()));
+        Assert.Equal(state.SessionId, requestHeader.Long());
+        var requestPayload = new ByteReader(requestPlain, (int)requestHeaderLength, requestPlain.Length - (int)requestHeaderLength);
+        Assert.Equal(new byte[] { 0x10, 0x20 }, requestPayload.Long());
+        Assert.Equal(0, requestPayload.Remaining);
+
+        var responseHeader = new ByteWriter();
+        responseHeader.U32(0);
+        responseHeader.U32(42);
+        responseHeader.U32(0);
+        responseHeader.Long([]);
+        responseHeader.LongAscii("wtlogin.login");
+        responseHeader.Long(state.SessionId);
+        responseHeader.U32(0);
+        byte[] headerBytes = responseHeader.ToArray();
+        BinaryPrimitives.WriteUInt32BigEndian(headerBytes, (uint)headerBytes.Length);
+        var responsePlain = new ByteWriter();
+        responsePlain.Bytes(headerBytes);
+        responsePlain.Long(new byte[] { 0x10, 0x20 });
+        byte[] plain = responsePlain.ToArray();
+        var responseFrame = new ByteWriter();
+        responseFrame.U32(0);
+        responseFrame.U32(10);
+        responseFrame.U8(1);
+        responseFrame.Long(state.D2);
+        responseFrame.U8(0);
+        responseFrame.LongAscii("123456");
+        responseFrame.Bytes(plain);
+        byte[] responseBytes = responseFrame.ToArray();
+        BinaryPrimitives.WriteUInt32BigEndian(responseBytes, (uint)responseBytes.Length);
+
+        SsoReply reply = SsoPacketCodec.Decode(responseBytes, _ => plain);
         Assert.Equal(42u, reply.Sequence);
         Assert.Equal(0, reply.SsoReturn);
         Assert.Equal("wtlogin.login", reply.Command);

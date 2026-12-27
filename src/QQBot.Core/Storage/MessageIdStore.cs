@@ -85,7 +85,7 @@ public sealed class MessageIdStore
                 """;
             AddKeyParameters(command, key);
             command.Parameters.AddWithValue("@sender_id", senderId);
-            command.Parameters.AddWithValue("@content", (object?)BoundContent(content));
+            command.Parameters.AddWithValue("@content", (object?)BoundContent(content) ?? DBNull.Value);
             command.Parameters.AddWithValue("@created_at_unix_ms", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
             // The immediate transaction prevents cleanup from removing the selected
@@ -161,7 +161,7 @@ public sealed class MessageIdStore
                   AND (@account_id IS NULL OR account_id = @account_id);
                 """;
             command.Parameters.AddWithValue("@message_id", messageId);
-            command.Parameters.AddWithValue("@account_id", (object?)accountId);
+            command.Parameters.AddWithValue("@account_id", (object?)accountId ?? DBNull.Value);
 
             using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))

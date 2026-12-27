@@ -47,7 +47,15 @@ public static class CommandLine
             if (token is "--version" or "-V") { version = true; continue; }
             if (!token.StartsWith('-'))
             {
-                if (recognized) throw new UsageException($"Unexpected argument '{token}'.");
+                if (recognized)
+                {
+                    if (positional.Count == 1 && command is CliCommand.ConfigValidate or CliCommand.AccountsList or CliCommand.ConnectionsList)
+                    {
+                        positional.Add(token);
+                        continue;
+                    }
+                    throw new UsageException($"Unexpected argument '{token}'.");
+                }
                 command = token switch
                 {
                     "run" => CliCommand.Run,

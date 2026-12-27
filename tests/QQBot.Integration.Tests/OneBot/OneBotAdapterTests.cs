@@ -191,7 +191,7 @@ public sealed class OneBotAdapterTests : IDisposable
     {
         var protocol = new FakeQQProtocol("account-a", "10001");
         var handler = new QQBotOneBotApiHandler(protocol, protocol.AccountId, _ids, _resources);
-        var response = await InvokeAsync(handler, "send_group_msg", """{"group_id":20002,"message":[{"type":"text","data":{"text":"a"}},{"type":"image","data":{"file":"data:application/octet-stream;base64,AQID"}},{"type":"text","data":{"text":"b"}}]}""");
+        var response = await InvokeAsync(handler, "send_group_msg", """{"group_id":20002,"message":[{"type":"text","data":{"text":"a"}},{"type":"image","data":{"file":"base64://AQID"}},{"type":"text","data":{"text":"b"}}]}""");
         Assert.Equal(0, response.Retcode);
         var upload = Assert.Single(protocol.Uploads);
         Assert.Equal("application/octet-stream", upload.ContentType);
@@ -244,7 +244,7 @@ public sealed class OneBotAdapterTests : IDisposable
         };
         var realtime = MessageBotEvent.FromMessage(message, DateTimeOffset.UtcNow);
         Assert.True(projector.TryPublish(realtime));
-        Assert.True(projector.TryPublish(realtime));
+        Assert.False(projector.TryPublish(realtime));
         var historical = MessageBotEvent.FromMessage(message with { DeliveryKind = DeliveryKind.Historical }, DateTimeOffset.UtcNow);
         Assert.False(projector.TryPublish(historical));
 
@@ -261,7 +261,7 @@ public sealed class OneBotAdapterTests : IDisposable
         var record = await _ids.TryResolveAsync(stableId, protocol.AccountId.Value);
         Assert.NotNull(record);
         Assert.Equal(42, record.Key.ProtocolSequence);
-        Assert.False(await projector.Events.WaitToReadAsync(timeout.Token));
+        await AssertNoProjectedEventAsync(projector);
     }
 
     [Fact]
@@ -279,7 +279,7 @@ public sealed class OneBotAdapterTests : IDisposable
         {
             Data = JsonSerializer.SerializeToElement(new { request_id = "real-request-flag" })
         };
-        projector.TryPublish(unknown);
+        Assert.False(projector.TryPublish(unknown));
         projector.TryPublish(known);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var payload = await projector.Events.ReadAsync(timeout.Token);
@@ -287,7 +287,7 @@ public sealed class OneBotAdapterTests : IDisposable
         Assert.Equal("friend", payload.GetProperty("request_type").GetString());
         Assert.Equal("real-request-flag", payload.GetProperty("flag").GetString());
         Assert.Equal(30003, payload.GetProperty("user_id").GetInt64());
-        Assert.False(await projector.Events.WaitToReadAsync(timeout.Token));
+        await AssertNoProjectedEventAsync(projector);
 
         var quick = new QQBotOneBotQuickOperationHandler(protocol, protocol.AccountId, _ids, _resources);
         await Assert.ThrowsAsync<OneBotOperationException>(() => quick.HandleAsync(payload,
@@ -357,7 +357,7 @@ public sealed class OneBotAdapterTests : IDisposable
         Assert.Equal(2, calls);
         Assert.Equal(1, projector.RetriedEvents);
         Assert.Equal(0, projector.RetryDrops);
-        Assert.False(await projector.Events.WaitToReadAsync(timeout.Token));
+        await AssertNoProjectedEventAsync(projector);
     }
 
     [Fact]
@@ -432,6 +432,20 @@ public sealed class OneBotAdapterTests : IDisposable
             Params = document.RootElement.Clone(),
             HasEcho = false
         }, CancellationToken.None);
+    }
+
+    private static async Task AssertNoProjectedEventAsync(OneBotEventProjector projector)
+    {
+        using var quiet = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+        try
+        {
+            while (await projector.Events.WaitToReadAsync(quiet.Token))
+            {
+                var payload = await projector.Events.ReadAsync(quiet.Token);
+                Assert.Equal("meta_event", payload.GetProperty("post_type").GetString());
+            }
+        }
+        catch (OperationCanceledException) when (quiet.IsCancellationRequested) { }
     }
 
     public void Dispose()

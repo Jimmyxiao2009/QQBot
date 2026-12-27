@@ -98,10 +98,10 @@ public sealed class MediaSafetyTests
         png[1] = (byte)'P';
         png[2] = (byte)'N';
         png[3] = (byte)'G';
-        png[16] = 0x01;
-        png[17] = 0x02;
-        png[20] = 0x03;
-        png[21] = 0x04;
+        png[18] = 0x01;
+        png[19] = 0x02;
+        png[22] = 0x03;
+        png[23] = 0x04;
         using var content = new MemoryStream(png);
         LoadedImage image = await new ImageLoader(new TestCrypto()).LoadAsync(content);
         Assert.Equal(258u, image.Width);

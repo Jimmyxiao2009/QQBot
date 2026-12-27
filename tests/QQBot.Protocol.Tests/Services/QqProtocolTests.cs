@@ -145,6 +145,7 @@ public sealed class QqProtocolTests
         await protocol.StopAsync(CancellationToken.None);
 
         Assert.Equal(AccountState.Stopped, protocol.State);
+        Drain(protocol.Events);
         await protocol.Events.Completion.WaitAsync(TimeSpan.FromSeconds(2));
         await using IAsyncEnumerator<LoginChallenge> challenges = protocol.ObserveLoginChallengesAsync().GetAsyncEnumerator();
         Assert.False(await challenges.MoveNextAsync());

@@ -40,7 +40,8 @@ public sealed class EventHubTests
         Assert.Equal(2, (await ReadAsync(healthy)).GetProperty("sequence").GetInt32());
         Assert.Equal(3, (await ReadAsync(healthy)).GetProperty("sequence").GetInt32());
         Assert.Equal(1, (await ReadAsync(slow)).GetProperty("sequence").GetInt32());
-        await Assert.ThrowsAsync<SlowOneBotConsumerException>(async () => await ReadAsync(slow));
+        var closed = await Assert.ThrowsAsync<ChannelClosedException>(async () => await ReadAsync(slow));
+        Assert.IsType<SlowOneBotConsumerException>(closed.InnerException);
     }
 
     [Fact]

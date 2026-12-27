@@ -198,15 +198,8 @@ public sealed class OneBotApiClientTests
     public async Task InjectedHttpClientTimeout_IsHonored()
     {
         TaskCompletionSource requestStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
-            app.MapGet("/slow", async context =>
-            {
-                requestStarted.SetResult();
-                await Task.Delay(Timeout.Infinite, context.RequestAborted);
-            }));
-
-        using HttpClient http = new() { Timeout = TimeSpan.FromMilliseconds(150) };
-        using OneBotApiClient client = new(http, server.BaseAddress);
+        using HttpClient http = new(new DelayedHandler(requestStarted)) { Timeout = TimeSpan.FromMilliseconds(150) };
+        using OneBotApiClient client = new(http, new Uri("http://127.0.0.1:5700/"));
         await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync("slow"));
     }
@@ -242,4 +235,14 @@ public sealed class OneBotApiClientTests
 
     public sealed record Friend([property: JsonPropertyName("user_id")] long UserId, string Nickname);
     public sealed record MessageResult([property: JsonPropertyName("message_id")] int MessageId);
+
+    private sealed class DelayedHandler(TaskCompletionSource requestStarted) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            requestStarted.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            throw new InvalidOperationException("The handler delay completed unexpectedly.");
+        }
+    }
 }

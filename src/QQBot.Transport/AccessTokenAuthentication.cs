@@ -21,7 +21,7 @@ public sealed class AccessTokenAuthentication
     public static string? Extract(HttpContext context)
     {
         var header = context.Request.Headers.Authorization.ToString();
-        if (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return header[7..];
+        if (header.Length > 0) return header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..] : header;
         if (context.Request.Query.TryGetValue("access_token", out var query)) return query.ToString();
         if (context.Request.HasFormContentType && context.Request.Form.TryGetValue("access_token", out var form)) return form.ToString();
         return null;

@@ -37,68 +37,72 @@ public sealed class HttpPostEventEndpoint : IAsyncDisposable
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
-        await foreach (var item in _events.Events.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+        try
         {
-            for (var attempt = 0; attempt <= _configuration.MaxRetries; attempt++)
+            await foreach (var item in _events.Events.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
-                try
+                for (var attempt = 0; attempt <= _configuration.MaxRetries; attempt++)
                 {
-                    using var request = new HttpRequestMessage(HttpMethod.Post, _configuration.Url);
-                    var payload = JsonSerializer.SerializeToUtf8Bytes(item, OneBotWire.Json);
-                    request.Content = new ByteArrayContent(payload);
-                    request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-                    if (!string.IsNullOrEmpty(_configuration.Secret)) request.Headers.Add("X-Signature", Sign(payload));
-                    request.Headers.Add("X-Self-ID", item.TryGetProperty("self_id", out var id) ? id.ToString() : string.Empty);
-                    using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-                    if (response.IsSuccessStatusCode && _quickOperations is not null)
+                    try
                     {
-                        try
+                        using var request = new HttpRequestMessage(HttpMethod.Post, _configuration.Url);
+                        var payload = JsonSerializer.SerializeToUtf8Bytes(item, OneBotWire.Json);
+                        request.Content = new ByteArrayContent(payload);
+                        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                        if (!string.IsNullOrEmpty(_configuration.Secret)) request.Headers.Add("X-Signature", Sign(payload));
+                        request.Headers.Add("X-Self-ID", item.TryGetProperty("self_id", out var id) ? id.ToString() : string.Empty);
+                        using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                        if (response.IsSuccessStatusCode && _quickOperations is not null)
                         {
-                            if (response.Content.Headers.ContentLength > 1024 * 1024) throw new InvalidDataException("Quick-operation response exceeds 1 MiB.");
-                            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-                            if (body.Length > 1024 * 1024) throw new InvalidDataException("Quick-operation response exceeds 1 MiB.");
-                            if (!string.IsNullOrWhiteSpace(body))
+                            try
                             {
-                                using var document = JsonDocument.Parse(body);
-                                await _quickOperations.HandleAsync(item, document.RootElement.Clone(), cancellationToken).ConfigureAwait(false);
+                                if (response.Content.Headers.ContentLength > 1024 * 1024) throw new InvalidDataException("Quick-operation response exceeds 1 MiB.");
+                                var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                                if (body.Length > 1024 * 1024) throw new InvalidDataException("Quick-operation response exceeds 1 MiB.");
+                                if (!string.IsNullOrWhiteSpace(body))
+                                {
+                                    using var document = JsonDocument.Parse(body);
+                                    await _quickOperations.HandleAsync(item, document.RootElement.Clone(), cancellationToken).ConfigureAwait(false);
+                                }
+                            }
+                            catch (Exception ex) when (ex is JsonException or InvalidDataException or QQBot.OneBot.OneBotOperationException or InvalidOperationException)
+                            {
+                                _stateSink.Publish(new TransportStateChanged(_configuration.Id, "http-post-quick-operation", false, ex.Message, DateTimeOffset.UtcNow));
                             }
                         }
-                        catch (Exception ex) when (ex is JsonException or InvalidDataException or QQBot.OneBot.OneBotOperationException or InvalidOperationException)
+                        _stateSink.Publish(new TransportStateChanged(_configuration.Id, "http-post", response.IsSuccessStatusCode, response.IsSuccessStatusCode ? null : $"HTTP {(int)response.StatusCode}", DateTimeOffset.UtcNow));
+                        if (!response.IsSuccessStatusCode && (int)response.StatusCode is 429 or >= 500 && attempt < _configuration.MaxRetries)
                         {
-                            _stateSink.Publish(new TransportStateChanged(_configuration.Id, "http-post-quick-operation", false, ex.Message, DateTimeOffset.UtcNow));
+                            await Task.Delay(RetryDelay(attempt), cancellationToken).ConfigureAwait(false);
+                            continue;
                         }
+                        break;
                     }
-                    _stateSink.Publish(new TransportStateChanged(_configuration.Id, "http-post", response.IsSuccessStatusCode, response.IsSuccessStatusCode ? null : $"HTTP {(int)response.StatusCode}", DateTimeOffset.UtcNow));
-                    if (!response.IsSuccessStatusCode && (int)response.StatusCode is 429 or >= 500 && attempt < _configuration.MaxRetries)
+                    catch (HttpRequestException ex) when ((int?)ex.StatusCode is 429 or >= 500)
                     {
+                        if (attempt == _configuration.MaxRetries)
+                        {
+                            _stateSink.Publish(new TransportStateChanged(_configuration.Id, "http-post", false, ex.Message, DateTimeOffset.UtcNow));
+                            break;
+                        }
                         await Task.Delay(RetryDelay(attempt), cancellationToken).ConfigureAwait(false);
                         continue;
                     }
-                    break;
-                }
-                catch (HttpRequestException ex) when ((int?)ex.StatusCode is 429 or >= 500)
-                {
-                    if (attempt == _configuration.MaxRetries)
-                    {
-                        _stateSink.Publish(new TransportStateChanged(_configuration.Id, "http-post", false, ex.Message, DateTimeOffset.UtcNow));
-                        break;
-                    }
-                    await Task.Delay(RetryDelay(attempt), cancellationToken).ConfigureAwait(false);
-                    continue;
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
-                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
-                {
-                    if (attempt == _configuration.MaxRetries)
-                    {
-                        _stateSink.Publish(new TransportStateChanged(_configuration.Id, "http-post", false, ex.Message, DateTimeOffset.UtcNow));
-                        break;
-                    }
-                    try { await Task.Delay(RetryDelay(attempt), cancellationToken).ConfigureAwait(false); }
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+                    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+                    {
+                        if (attempt == _configuration.MaxRetries)
+                        {
+                            _stateSink.Publish(new TransportStateChanged(_configuration.Id, "http-post", false, ex.Message, DateTimeOffset.UtcNow));
+                            break;
+                        }
+                        try { await Task.Delay(RetryDelay(attempt), cancellationToken).ConfigureAwait(false); }
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+                    }
                 }
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
 
     private string Sign(byte[] payload)
