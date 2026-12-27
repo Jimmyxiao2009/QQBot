@@ -4,6 +4,7 @@
 ARG QQBOT_ARTIFACT_DIR=artifacts/headless/linux-x64
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble-chiseled
 WORKDIR /opt/qqbot
+ARG QQBOT_ARTIFACT_DIR
 COPY --chown=1654:1654 ${QQBOT_ARTIFACT_DIR}/ ./
 COPY --chown=1654:1654 --chmod=700 deploy/docker-data/ /data/
 USER 1654
