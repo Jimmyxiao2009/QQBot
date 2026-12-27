@@ -100,7 +100,7 @@ public sealed class TransportTests
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
             Listen = $"http://127.0.0.1:{FreePort()}"
-        }, new RecordingHandler());
+        }, new RecordingHandler((request, _) => Task.FromResult(OneBotResponse.Ok(request.Params))));
         await server.StartAsync();
         using var client = new HttpClient();
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>

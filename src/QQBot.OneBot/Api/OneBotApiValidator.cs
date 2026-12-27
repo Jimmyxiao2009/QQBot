@@ -142,7 +142,7 @@ public static class OneBotApiValidator
         foreach (var rule in rules)
         {
             var found = parameters.TryGetProperty(rule.Name, out var canonical);
-            JsonElement value;
+            JsonElement value = canonical;
             if (!found && rule.Aliases is not null)
             {
                 foreach (var alias in rule.Aliases)
@@ -155,7 +155,6 @@ public static class OneBotApiValidator
                 if (rule.DefaultJson is null) continue;
                 value = JsonElement.Parse(rule.DefaultJson!);
             }
-            else value = canonical;
             value = CoerceRuleValue(rule, value);
             ValidateRule(rule, value, definition.Action);
             var cloned = value.Clone();
@@ -168,7 +167,7 @@ public static class OneBotApiValidator
             {
                 var autoEscape = GetAutoEscape(parameters);
                 var segments = ReadMessage(cloned, autoEscape);
-                foreach (var resource in CollectMediaResources(segments)) resources["message." + resource.Key] = resource.Value;
+                foreach (var resource in CollectMediaResources(segments)) resources[resource.Key] = resource.Value;
                 normalized["auto_escape"] = autoEscape;
                 if (definition.Action is "send_private_msg" or "send_group_msg" or "send_msg")
                 {
@@ -361,8 +360,7 @@ public static class OneBotApiValidator
         string? flag = null;
         if (parameters.TryGetProperty("anonymous", out var anonymousValue))
         {
-            anonymous = anonymousValue;
-            if (parameters.TryGetProperty("anonymous_flag", out _) || parameters.TryGetProperty("flag", out _)) return (null, null);
+            return (anonymousValue, null);
         }
         if (parameters.TryGetProperty("anonymous_flag", out var canonical)) flag = canonical.GetString();
         else if (parameters.TryGetProperty("flag", out var alias)) flag = alias.GetString();

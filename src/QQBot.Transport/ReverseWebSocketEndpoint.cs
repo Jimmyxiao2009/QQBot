@@ -56,11 +56,12 @@ public sealed class ReverseWebSocketEndpoint : IAsyncDisposable
                 _sockets[_configuration.Id] = socket;
                 _stateSink.Publish(new TransportStateChanged(_configuration.Id, "reverse-ws", true, null, DateTimeOffset.UtcNow));
                 using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                var api = _configuration.Mode == ReverseConnectionMode.Api ? ReceiveApiAsync(socket, connection.Token) : Task.CompletedTask;
-                var events = _configuration.Mode == ReverseConnectionMode.Universal ? SendEventsAsync(socket, connection.Token) : Task.CompletedTask;
-                await Task.WhenAny(api, events).ConfigureAwait(false);
+                var active = new List<Task>();
+                if (_configuration.Mode != ReverseConnectionMode.Events) active.Add(ReceiveApiAsync(socket, connection.Token));
+                if (_configuration.Mode != ReverseConnectionMode.Api) active.Add(SendEventsAsync(socket, connection.Token));
+                await Task.WhenAny(active).ConfigureAwait(false);
                 await connection.CancelAsync().ConfigureAwait(false);
-                try { await Task.WhenAll(api, events).ConfigureAwait(false); }
+                try { await Task.WhenAll(active).ConfigureAwait(false); }
                 catch (OperationCanceledException) when (connection.IsCancellationRequested) { }
                 delay = _configuration.InitialDelay;
             }

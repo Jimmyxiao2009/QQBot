@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace QQBot.OneBot.Messages;
@@ -29,7 +30,7 @@ public readonly struct MessageSegment : IEquatable<MessageSegment>
     public JsonElement ToJsonElement()
     {
         using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
         {
             writer.WriteStartObject();
             writer.WriteString("type", Type);
@@ -198,7 +199,7 @@ public static class CqCodec
     public static JsonElement ToJsonElement(IEnumerable<MessageSegment> segments)
     {
         using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
         {
             writer.WriteStartArray();
             foreach (var segment in segments) segment.ToJsonElement().WriteTo(writer);

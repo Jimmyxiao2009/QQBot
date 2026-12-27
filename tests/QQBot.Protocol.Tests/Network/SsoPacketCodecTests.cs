@@ -33,7 +33,7 @@ public sealed class SsoPacketCodecTests
 
         var outer = new ByteReader(frame);
         outer.Skip(4 + 4 + 1);
-        Assert.Equal(state.Tgt, outer.Long());
+        Assert.Equal(state.D2, outer.Long());
         Assert.Equal(0, outer.U8());
         Assert.Equal("123456", ProtocolAscii.GetString(outer.Long()));
         byte[] requestPlain = outer.Take(outer.Remaining);

@@ -13,6 +13,11 @@ public sealed class MessageIdStore
         account_id, chat_kind, peer_id, protocol_sequence, protocol_random,
         protocol_timestamp
         """;
+    private const string KeyPredicates = """
+        account_id = @account_id AND chat_kind = @chat_kind AND peer_id = @peer_id
+        AND protocol_sequence = @protocol_sequence AND protocol_random = @protocol_random
+        AND protocol_timestamp = @protocol_timestamp
+        """;
 
     private readonly SqliteDatabase _database;
     private readonly MessageIdStoreOptions _options;
@@ -99,7 +104,7 @@ public sealed class MessageIdStore
                 lookup.Transaction = transaction;
                 lookup.CommandText = $"""
                     SELECT message_id FROM message_ids
-                    WHERE {KeyColumns};
+                    WHERE {KeyPredicates};
                 """;
                 AddKeyParameters(lookup, key);
                 var existing = lookup.ExecuteScalar();

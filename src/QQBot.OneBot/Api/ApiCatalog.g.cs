@@ -136,11 +136,11 @@ public static class ApiCatalog
         string[]? allowed = null,
         string[]? aliases = null,
         bool nonEmpty = false) =>
-        new(name, ApiParameterKind.String, Required: required, DefaultJson: defaultJson,
+        new(name, ApiParameterKind.String, Required: required && defaultJson is null, DefaultJson: defaultJson,
             MaximumLength: maximumLength, AllowedValues: allowed, Aliases: aliases, NonEmpty: nonEmpty);
 
     private static ApiParameterRule Resource(string name) =>
-        new(name, ApiParameterKind.String, MaximumLength: 32 * 1024 * 1024, IsResource: true);
+        new(name, ApiParameterKind.String, Required: true, MaximumLength: 32 * 1024 * 1024, IsResource: true);
 
     private static ApiParameterRule Message(bool media = false) =>
         new("message", ApiParameterKind.Message, Required: true, IsMediaMessage: media);

@@ -56,11 +56,11 @@ public sealed record ProtocolMessageKey
             index = end - 1;
             start = end;
         }
-        if (start != value.Length || parts.Count != 5 || !AccountId.TryParse(parts[0], out var accountId)
+        if ((parts.Count == 5 && start != value.Length) || parts.Count is < 4 or > 5 || !AccountId.TryParse(parts[0], out var accountId)
             || !ChatId.TryParse(parts[1], out var chatId)
             || !long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var sequence)
             || !long.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var random)
-            || !long.TryParse(parts[4], NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp))
+            || !long.TryParse(parts.Count == 5 ? parts[4] : value[start..], NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp))
             return false;
         key = new ProtocolMessageKey(accountId, chatId.Kind, chatId.PeerId, sequence, random, timestamp);
         return true;

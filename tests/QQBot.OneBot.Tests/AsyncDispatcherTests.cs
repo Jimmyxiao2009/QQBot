@@ -162,7 +162,7 @@ public sealed class AsyncDispatcherTests
         public override ValueTask<JsonElement?> SendPrivateMsgAsync(OneBotSendMessageParameters parameters, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Calls.Add(nameof(SendPrivateMsgAsync));
+            Calls.Add("send_private_msg");
             return ValueTask.FromResult<JsonElement?>(JsonSerializer.SerializeToElement(new { message_id = 101L }));
         }
     }

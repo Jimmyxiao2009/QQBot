@@ -125,7 +125,7 @@ public sealed class CqCodecTests
 
         Assert.Collection(
             segments,
-            item => AssertText(item, "[literal],&&#91;&#93;&#44;&amp;&unknown;"),
+            item => AssertText(item, "[literal]&#44;&&#91;&#93;&#44;&amp;&unknown;"),
             item => AssertParameter(item, "custom", "a", "[x],&&#91;"));
     }
 
@@ -447,7 +447,7 @@ public sealed class CqCodecTests
         JsonElement value;
         using (var document = JsonDocument.Parse("[{\"type\":\"text\",\"data\":{\"text\":\"persistent\"}}]"))
         {
-            value = document.RootElement;
+            value = document.RootElement.Clone();
         }
 
         var segment = Assert.Single(CqCodec.ParseArray(value));

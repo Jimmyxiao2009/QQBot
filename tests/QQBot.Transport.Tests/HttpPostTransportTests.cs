@@ -102,10 +102,10 @@ public sealed class HttpPostTransportTests
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "notice", sequence = 1 }));
         await TestAsync.WaitUntilAsync(() => states.States.Any(state => state.Kind == "http-post" && !state.Connected),
             "permanent failure");
-        await TestAsync.WaitUntilAsync(() => states.States.Any(state => state.Kind == "http-post" && state.Connected),
-            "second delivery");
         // A second event verifies a permanent failure does not cancel the consumer.
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "notice", sequence = 2 }));
+        await TestAsync.WaitUntilAsync(() => states.States.Any(state => state.Kind == "http-post" && state.Connected),
+            "second delivery");
         await failed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(2, Volatile.Read(ref attempts));
     }

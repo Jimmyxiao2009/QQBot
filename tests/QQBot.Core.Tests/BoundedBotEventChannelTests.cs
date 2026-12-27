@@ -44,9 +44,10 @@ public class BoundedBotEventChannelTests
         Assert.True(queue.TryWrite(first));
         Assert.True(queue.TryWrite(blocker));
         Assert.False(await queue.WriteAsync(Event("same")));
+        Assert.False(queue.TryWrite(Event("other")));
+        Assert.Equal(first, await queue.Reader.ReadAsync());
         Assert.True(queue.TryWrite(Event("other")));
         Assert.False(queue.TryWrite(Event("third")));
-        Assert.Equal(first, await queue.Reader.ReadAsync());
         Assert.Equal(blocker, await queue.Reader.ReadAsync());
         Assert.Equal("other", (await queue.Reader.ReadAsync()).EventKey);
     }

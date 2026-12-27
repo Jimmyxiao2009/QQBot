@@ -95,10 +95,20 @@ namespace QQBot.Protocol.Wire
 
         public bool CanRead(int n) => n >= 0 && _end - _pos >= n;
 
-        public byte U8() => _data[_pos++];
+        void Require(int count)
+        {
+            if (!CanRead(count)) throw new EndOfStreamException();
+        }
+
+        public byte U8()
+        {
+            Require(1);
+            return _data[_pos++];
+        }
 
         public ushort U16()
         {
+            Require(2);
             ushort v = (ushort)((_data[_pos] << 8) | _data[_pos + 1]);
             _pos += 2;
             return v;
@@ -106,6 +116,7 @@ namespace QQBot.Protocol.Wire
 
         public uint U32()
         {
+            Require(4);
             uint v = ((uint)_data[_pos] << 24) | ((uint)_data[_pos + 1] << 16) |
                      ((uint)_data[_pos + 2] << 8) | _data[_pos + 3];
             _pos += 4;
@@ -114,6 +125,7 @@ namespace QQBot.Protocol.Wire
 
         public ulong U64()
         {
+            Require(8);
             ulong v = 0;
             for (int i = 0; i < 8; i++) v = (v << 8) | _data[_pos++];
             return v;

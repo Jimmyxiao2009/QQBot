@@ -14,7 +14,7 @@ public sealed class OneBotWebSocketClientTests
         TaskCompletionSource<JsonElement> requestReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<OneBotEvent> eventReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
-            KestrelFixture.MapWebSocket(app, "/api", async (context, socket) =>
+            KestrelFixture.MapWebSocket(app, "/ws/api", async (context, socket) =>
             {
                 authorization.SetResult(context.Request.Headers.Authorization.ToString());
                 JsonElement request = await WebSocketTestHelpers.ReceiveJsonAsync(socket);
@@ -61,7 +61,7 @@ public sealed class OneBotWebSocketClientTests
     {
         TaskCompletionSource bothRequestsReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
-            KestrelFixture.MapWebSocket(app, "/api", async (_, socket) =>
+            KestrelFixture.MapWebSocket(app, "/ws/api", async (_, socket) =>
             {
                 JsonElement first = await WebSocketTestHelpers.ReceiveJsonAsync(socket);
                 JsonElement second = await WebSocketTestHelpers.ReceiveJsonAsync(socket);
@@ -118,7 +118,7 @@ public sealed class OneBotWebSocketClientTests
     public async Task FailedAction_ThrowsExceptionWithPeerRetcodeAndWording()
     {
         await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
-            KestrelFixture.MapWebSocket(app, "/api", async (_, socket) =>
+            KestrelFixture.MapWebSocket(app, "/ws/api", async (_, socket) =>
             {
                 JsonElement request = await WebSocketTestHelpers.ReceiveJsonAsync(socket);
                 await WebSocketTestHelpers.SendJsonAsync(socket, new
@@ -146,7 +146,7 @@ public sealed class OneBotWebSocketClientTests
     public async Task EchoCorrelation_IgnoresObjectPropertyOrderAndNumberSpelling()
     {
         await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
-            KestrelFixture.MapWebSocket(app, "/api", async (_, socket) =>
+            KestrelFixture.MapWebSocket(app, "/ws/api", async (_, socket) =>
             {
                 await WebSocketTestHelpers.ReceiveJsonAsync(socket);
                 const string response = """
@@ -223,7 +223,7 @@ public sealed class OneBotWebSocketClientTests
         TaskCompletionSource<OneBotEvent> eventReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<int> reconnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
-            KestrelFixture.MapWebSocket(app, "/api", async (_, socket) =>
+            KestrelFixture.MapWebSocket(app, "/ws/api", async (_, socket) =>
             {
                 int attempt = Interlocked.Increment(ref connections);
                 if (attempt == 1)
@@ -264,7 +264,7 @@ public sealed class OneBotWebSocketClientTests
     {
         TaskCompletionSource firstRequest = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
-            KestrelFixture.MapWebSocket(app, "/api", async (_, socket) =>
+            KestrelFixture.MapWebSocket(app, "/ws/api", async (_, socket) =>
             {
                 await WebSocketTestHelpers.ReceiveJsonAsync(socket);
                 firstRequest.SetResult();
@@ -296,7 +296,7 @@ public sealed class OneBotWebSocketClientTests
     {
         TaskCompletionSource firstRequest = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
-            KestrelFixture.MapWebSocket(app, "/api", async (_, socket) =>
+            KestrelFixture.MapWebSocket(app, "/ws/api", async (_, socket) =>
             {
                 await WebSocketTestHelpers.ReceiveJsonAsync(socket);
                 firstRequest.SetResult();
@@ -331,7 +331,7 @@ public sealed class OneBotWebSocketClientTests
         TaskCompletionSource requestReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource peerClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await using KestrelFixture server = await KestrelFixture.StartAsync(app =>
-            KestrelFixture.MapWebSocket(app, "/api", async (_, socket) =>
+            KestrelFixture.MapWebSocket(app, "/ws/api", async (_, socket) =>
             {
                 await WebSocketTestHelpers.ReceiveJsonAsync(socket);
                 requestReceived.SetResult();

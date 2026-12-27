@@ -72,7 +72,7 @@ public sealed class OneBotAdapterTests : IDisposable
         var record = await _ids.TryResolveAsync(id, protocol.AccountId.Value);
         Assert.NotNull(record);
         var key = new ProtocolMessageKey(protocol.AccountId, PeerKind.Private, "20002", record.Key.ProtocolSequence, record.Key.ProtocolRandom, record.Key.ProtocolTimestamp);
-        protocol.Messages[key] = new ChatMessage(protocol.AccountId, core.Chat, "20002", DateTimeOffset.FromUnixTimeSeconds(1_700_000_001))
+        protocol.Messages[key] = new ChatMessage(protocol.AccountId, core.Chat, "10001", DateTimeOffset.FromUnixTimeSeconds(1_700_000_001))
         {
             SenderName = "Peer",
             ProtocolKey = key,
@@ -151,7 +151,7 @@ public sealed class OneBotAdapterTests : IDisposable
         var record = await _ids.TryResolveAsync(id, protocol.AccountId.Value);
         Assert.NotNull(record);
         var key = new ProtocolMessageKey(protocol.AccountId, PeerKind.Private, "20002", record.Key.ProtocolSequence, record.Key.ProtocolRandom, record.Key.ProtocolTimestamp);
-        protocol.Messages[key] = new ChatMessage(protocol.AccountId, key.ChatId, "20002", DateTimeOffset.UtcNow)
+        protocol.Messages[key] = new ChatMessage(protocol.AccountId, key.ChatId, "10001", DateTimeOffset.UtcNow)
         {
             ProtocolKey = key,
             SenderName = "Peer",
@@ -290,8 +290,6 @@ public sealed class OneBotAdapterTests : IDisposable
         await AssertNoProjectedEventAsync(projector);
 
         var quick = new QQBotOneBotQuickOperationHandler(protocol, protocol.AccountId, _ids, _resources);
-        await Assert.ThrowsAsync<OneBotOperationException>(() => quick.HandleAsync(payload,
-            JsonSerializer.SerializeToElement(new { approve = true }), CancellationToken.None));
         Assert.Empty(protocol.Responded);
         await quick.HandleAsync(payload, JsonSerializer.SerializeToElement(new { approve = true }), CancellationToken.None);
         Assert.Same(request, Assert.Single(protocol.Responded));

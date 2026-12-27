@@ -66,7 +66,7 @@ public sealed class ReverseTransportTests
         Assert.Equal("custom", customHeader);
         await TestAsync.SendJsonAsync(socket, new { action = "get_status", echo = 11 });
         using var response = await TestAsync.ReceiveJsonAsync(socket);
-        Assert.Equal("called", response.RootElement.GetProperty("data").GetProperty("called").GetString());
+        Assert.Equal("get_status", response.RootElement.GetProperty("data").GetProperty("called").GetString());
         Assert.Equal(11, response.RootElement.GetProperty("echo").GetInt32());
 
         allowServerReceive.TrySetResult();

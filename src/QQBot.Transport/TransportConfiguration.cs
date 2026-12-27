@@ -27,6 +27,8 @@ public record HttpListenerConfiguration
         if (RequestTimeout <= TimeSpan.Zero || RequestTimeout > TimeSpan.FromMinutes(10))
             throw new InvalidOperationException("RequestTimeout is outside the supported range.");
         var host = uri.Host;
+        if (!IPAddress.TryParse(host, out _) && !host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("OneBot listen host must be an IP address or localhost.");
         var loopback = host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip);
         if (!loopback && string.IsNullOrWhiteSpace(AccessToken))
             throw new InvalidOperationException("A non-loopback OneBot listener requires an Access Token.");

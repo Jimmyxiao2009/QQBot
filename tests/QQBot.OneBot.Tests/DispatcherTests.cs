@@ -307,7 +307,7 @@ public sealed class DispatcherTests
 
         public override ValueTask<JsonElement?> SendPrivateMsgAsync(OneBotSendMessageParameters parameters, CancellationToken cancellationToken)
         {
-            Calls.Add(nameof(SendPrivateMsgAsync));
+            Calls.Add("send_private_msg");
             LastParameters = parameters;
             LastCancellationToken = cancellationToken;
             return ValueTask.FromResult<JsonElement?>(JsonSerializer.SerializeToElement(new { message_id = 101 }));
@@ -315,7 +315,7 @@ public sealed class DispatcherTests
 
         public override ValueTask<JsonElement?> GetLoginInfoAsync(CancellationToken cancellationToken)
         {
-            Calls.Add(nameof(GetLoginInfoAsync));
+            Calls.Add("get_login_info");
             LastCancellationToken = cancellationToken;
             return ValueTask.FromResult<JsonElement?>(JsonSerializer.SerializeToElement(new
             {
@@ -326,7 +326,7 @@ public sealed class DispatcherTests
 
         public override ValueTask<JsonElement?> SetGroupKickAsync(OneBotGroupKickParameters parameters, CancellationToken cancellationToken)
         {
-            Calls.Add(nameof(SetGroupKickAsync));
+            Calls.Add("set_group_kick");
             LastParameters = parameters;
             LastCancellationToken = cancellationToken;
             return ValueTask.FromResult<JsonElement?>(null);
@@ -334,7 +334,7 @@ public sealed class DispatcherTests
 
         public override ValueTask<JsonElement?> SetGroupAdminAsync(OneBotGroupAdminParameters parameters, CancellationToken cancellationToken)
         {
-            Calls.Add(nameof(SetGroupAdminAsync));
+            Calls.Add("set_group_admin");
             LastParameters = parameters;
             LastCancellationToken = cancellationToken;
             return ValueTask.FromResult<JsonElement?>(null);
@@ -342,7 +342,7 @@ public sealed class DispatcherTests
 
         public override ValueTask<JsonElement?> SetGroupAnonymousBanAsync(OneBotAnonymousBanParameters parameters, CancellationToken cancellationToken)
         {
-            Calls.Add(nameof(SetGroupAnonymousBanAsync));
+            Calls.Add("set_group_anonymous_ban");
             LastParameters = parameters;
             LastCancellationToken = cancellationToken;
             return ValueTask.FromResult<JsonElement?>(null);
@@ -368,7 +368,7 @@ public sealed class DispatcherTests
 
         public override ValueTask<JsonElement?> GetLoginInfoAsync(CancellationToken cancellationToken)
         {
-            Calls.Add(nameof(GetLoginInfoAsync));
+            Calls.Add("get_login_info");
             _cancellation.Cancel();
             cancellationToken.ThrowIfCancellationRequested();
             return ValueTask.FromResult<JsonElement?>(null);

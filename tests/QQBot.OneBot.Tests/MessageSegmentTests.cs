@@ -72,7 +72,7 @@ public sealed class MessageSegmentTests
     [Fact]
     public void GetString_MissingKey_ReturnsNull()
     {
-        var segment = DataSegment("key", Json("value"));
+        var segment = DataSegment("key", Json("\"value\""));
 
         Assert.Null(segment.GetString("missing"));
     }

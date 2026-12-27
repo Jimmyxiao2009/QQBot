@@ -50,7 +50,10 @@ public sealed class WireTests
         var reader = new ByteReader(bytes, 2, 4);
         Assert.Equal(0x01020304u, reader.U32());
         Assert.True(reader.Eof);
-        Assert.Throws<IndexOutOfRangeException>(() => reader.U8());
+        Assert.Throws<EndOfStreamException>(() => reader.U8());
+        Assert.Throws<EndOfStreamException>(() => reader.U16());
+        Assert.Throws<EndOfStreamException>(() => reader.U32());
+        Assert.Throws<EndOfStreamException>(() => reader.U64());
     }
 
     [Fact]
@@ -118,6 +121,6 @@ public sealed class WireTests
         string refreshed = ImageUrl.RefreshNtImageUrl(url + "&rkey=old", "fresh");
         Assert.Equal(url + "&rkey=fresh", refreshed);
         Assert.Equal(url, ImageAddress.NormalizeCacheKey(refreshed));
-        Assert.Equal("?a=1&b=2", ImageUrl.AppendQuery("https://example.org", "?a=1&b=2"));
+        Assert.Equal("https://example.org?a=1&b=2", ImageUrl.AppendQuery("https://example.org", "?a=1&b=2"));
     }
 }

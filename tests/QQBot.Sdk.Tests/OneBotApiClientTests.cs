@@ -200,8 +200,9 @@ public sealed class OneBotApiClientTests
         TaskCompletionSource requestStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using HttpClient http = new(new DelayedHandler(requestStarted)) { Timeout = TimeSpan.FromMilliseconds(150) };
         using OneBotApiClient client = new(http, new Uri("http://127.0.0.1:5700/"));
+        Task<OneBotApiResponse> call = client.GetAsync("slow");
         await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync("slow"));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
     }
 
     [Fact]
