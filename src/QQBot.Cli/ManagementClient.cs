@@ -136,7 +136,9 @@ public sealed class ManagementClient : IAsyncDisposable
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            var error = ex is ManagementException ? ex : new ManagementException($"Management receive failed: {ex.Message}");
+            ManagementException error = ex is ManagementException managementError
+                ? managementError
+                : new ManagementException($"Management receive failed: {ex.Message}");
             _receiveError = error;
             foreach (var pendingRequest in _pending.Values) pendingRequest.TrySetException(error);
             _pending.Clear();
