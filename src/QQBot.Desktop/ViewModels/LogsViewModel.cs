@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using QQBot.Desktop.Infrastructure;
 using QQBot.Desktop.Services;

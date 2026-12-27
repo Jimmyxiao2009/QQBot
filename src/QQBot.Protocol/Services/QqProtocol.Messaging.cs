@@ -1,6 +1,7 @@
 using QQBot.Core.Identity;
 using QQBot.Core.Models;
 using QQBot.Core.Protocol;
+using QQBot.Protocol.Network;
 
 namespace QQBot.Protocol.Services;
 

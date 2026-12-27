@@ -21,7 +21,7 @@ public sealed class ConnectionsViewModel : PageViewModel
     {
         Accounts = accounts;
         accounts.Items.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(SyncAccounts);
-        NewCommand = new(() => Editor = NewEditor(), () => !IsBusy);
+        NewCommand = new(() => { Editor = NewEditor(); }, () => !IsBusy);
         SaveCommand = new AsyncRelayCommand(
             () => RunAsync(async () =>
             {

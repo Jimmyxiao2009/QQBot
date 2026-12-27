@@ -1,3 +1,5 @@
+using Xunit;
+
 namespace QQBot.Native.Tests;
 
 internal static class NativeTestSupport

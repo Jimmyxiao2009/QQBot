@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using QQBot.Core.Events;
 using QQBot.Core.Identity;
@@ -132,7 +131,7 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
     }
 
     public IAsyncEnumerable<LoginChallenge> ObserveLoginChallengesAsync(
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
         => _challenges.Reader.ReadAllAsync(cancellationToken);
 
     private void OnStateChanged(object? sender, AccountStateTransition transition)

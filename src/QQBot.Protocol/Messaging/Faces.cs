@@ -334,8 +334,8 @@ namespace QQBot.Protocol.Messaging
 
         public readonly struct Part
         {
-            public string? Text;
-            public Face? Face;
+            public readonly string? Text;
+            public readonly Face? Face;
         }
 
         public static IEnumerable<Part> Split(string text)

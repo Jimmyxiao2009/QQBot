@@ -152,7 +152,7 @@ public sealed class ManagementIpcClient : IMangementClient
         try
         {
             await WriteFrameAsync(new ManagementRequest(id, method, parameters), cancellationToken).ConfigureAwait(false);
-            return await pending.Completion.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return await pending.Completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
