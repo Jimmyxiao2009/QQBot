@@ -32,8 +32,11 @@ public sealed class HostCommandHandler : IManagementCommandHandler
                     p.TryGetProperty("restoreSession", out var restore) && restore.ValueKind == JsonValueKind.True, ct);
                 return JsonSerializer.SerializeToElement(new
                 {
-                    accountId = challenge.AccountId.Value, stage = challenge.Stage.ToString(), expiresAt = challenge.ExpiresAt,
-                    message = challenge.Message, qrCodePngBase64 = challenge.QrCodePng is null ? null : Convert.ToBase64String(challenge.QrCodePng)
+                    accountId = challenge.AccountId.Value,
+                    stage = challenge.Stage.ToString(),
+                    expiresAt = challenge.ExpiresAt,
+                    message = challenge.Message,
+                    qrCodePngBase64 = challenge.QrCodePng is null ? null : Convert.ToBase64String(challenge.QrCodePng)
                 });
             case "accounts.logout":
                 var logoutId = RequiredString(p, "accountId");

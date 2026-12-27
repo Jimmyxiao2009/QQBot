@@ -64,7 +64,9 @@ namespace QQBot.Protocol.Sync
                 long time = (long)PbReader.GetUint(row, directory ? 4u : 6u);
                 page.Items.Add(new ProtocolGroupFile
                 {
-                    FileId = id, Name = name, IsFolder = directory,
+                    FileId = id,
+                    Name = name,
+                    IsFolder = directory,
                     FileCount = directory ? (int)PbReader.GetUint(row, 8) : 0,
                     Size = directory ? 0 : (long)PbReader.GetUint(row, 3),
                     BusId = directory ? 0 : (int)PbReader.GetUint(row, 4, 102),

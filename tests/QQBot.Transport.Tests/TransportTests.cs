@@ -19,7 +19,8 @@ public sealed class TransportTests
     {
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler());
         await server.StartAsync();
         using var request = new HttpRequestMessage(HttpMethod.Get, server.BaseAddress + "/get_login_info");
@@ -37,7 +38,8 @@ public sealed class TransportTests
     {
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler((request, _) => Task.FromResult(OneBotResponse.Ok(request.Params))));
         await server.StartAsync();
         using var client = new HttpClient();
@@ -54,7 +56,8 @@ public sealed class TransportTests
     {
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler((request, _) => Task.FromResult(OneBotResponse.Ok(request.Params))));
         await server.StartAsync();
         using var client = new HttpClient();
@@ -102,7 +105,9 @@ public sealed class TransportTests
         using var client = new HttpClient();
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["user_id"] = "123", ["message"] = "[CQ:face,id=1]", ["auto_escape"] = "false"
+            ["user_id"] = "123",
+            ["message"] = "[CQ:face,id=1]",
+            ["auto_escape"] = "false"
         });
         using var response = await client.PostAsync(server.BaseAddress + "send_private_msg", content);
         response.EnsureSuccessStatusCode();
@@ -115,7 +120,8 @@ public sealed class TransportTests
     {
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler((request, _) => Task.FromResult(OneBotResponse.Ok(request.Params))));
         await server.StartAsync();
         using var client = new HttpClient();
@@ -137,7 +143,8 @@ public sealed class TransportTests
     {
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler());
         await server.StartAsync();
         using var client = new HttpClient();
@@ -153,7 +160,9 @@ public sealed class TransportTests
     {
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only", MaxRequestBytes = 2048
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only",
+            MaxRequestBytes = 2048
         }, new RecordingHandler());
         await server.StartAsync();
         using var client = new HttpClient();
@@ -168,7 +177,8 @@ public sealed class TransportTests
     {
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler((_, _) => Task.FromResult(OneBotResponse.Fail(1404, "Unknown API"))));
         await server.StartAsync();
         using var client = new HttpClient();
@@ -186,10 +196,12 @@ public sealed class TransportTests
         await using var source = new TestEventSource();
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler(), source, new WebSocketListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         });
         await server.StartAsync();
         await using var socket = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
@@ -208,7 +220,8 @@ public sealed class TransportTests
         await using var source = new TestEventSource();
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler(), source);
         await server.StartAsync();
         await using var first = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
@@ -228,7 +241,8 @@ public sealed class TransportTests
         await using var source = new TestEventSource();
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler((request, _) => Task.FromResult(OneBotResponse.Ok(null, request.Echo))), source);
         await server.StartAsync();
         await using var socket = await TestAsync.ConnectAsync(
@@ -246,7 +260,8 @@ public sealed class TransportTests
         await using var source = new TestEventSource();
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler(), source);
         await server.StartAsync();
         await using var socket = await TestAsync.ConnectAsync(
@@ -267,7 +282,8 @@ public sealed class TransportTests
         await using var source = new TestEventSource();
         await using var server = new OneBotHttpServer(new HttpListenerConfiguration
         {
-            Listen = $"http://127.0.0.1:{FreePort()}", AccessToken = "test-only"
+            Listen = $"http://127.0.0.1:{FreePort()}",
+            AccessToken = "test-only"
         }, new RecordingHandler(async (request, cancellationToken) =>
         {
             Interlocked.Increment(ref started);

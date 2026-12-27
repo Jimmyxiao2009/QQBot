@@ -213,9 +213,15 @@ public sealed class SafeResourceLoader : IAsyncDisposable
 
     private static string GetContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
-        ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".gif" => "image/gif",
-        ".webp" => "image/webp", ".wav" => "audio/wav", ".mp3" => "audio/mpeg",
-        ".ogg" => "audio/ogg", ".mp4" => "video/mp4", _ => "application/octet-stream"
+        ".png" => "image/png",
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".gif" => "image/gif",
+        ".webp" => "image/webp",
+        ".wav" => "audio/wav",
+        ".mp3" => "audio/mpeg",
+        ".ogg" => "audio/ogg",
+        ".mp4" => "video/mp4",
+        _ => "application/octet-stream"
     };
 
     public ValueTask DisposeAsync()

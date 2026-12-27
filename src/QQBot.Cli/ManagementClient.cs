@@ -47,7 +47,7 @@ public sealed class ManagementClient : IAsyncDisposable
         {
             throw new AuthenticationException("Management authentication failed.");
         }
-    }
+        }
 
     public Task<JsonElement> RequestAsync(string method, object parameters, CancellationToken cancellationToken = default)
     {

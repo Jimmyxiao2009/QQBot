@@ -80,7 +80,7 @@ public sealed class OneBotHttpServer : IAsyncDisposable
 
     private async Task HandleGetAsync(HttpContext context)
     {
-            if (_eventHub is not null && context.WebSockets.IsWebSocketRequest)
+        if (_eventHub is not null && context.WebSockets.IsWebSocketRequest)
         {
             while (true)
             {

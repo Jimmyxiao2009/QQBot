@@ -28,7 +28,9 @@ public sealed class HttpPostTransportTests
         await using var source = new TestEventSource();
         await using var endpoint = new HttpPostEventEndpoint(new HttpPostConfiguration
         {
-            Url = server.BaseAddress, Secret = "test-only", MaxRetries = 0
+            Url = server.BaseAddress,
+            Secret = "test-only",
+            MaxRetries = 0
         }, source);
         endpoint.StartAsync();
 
@@ -60,7 +62,8 @@ public sealed class HttpPostTransportTests
         var states = new RecordingStateSink();
         await using var endpoint = new HttpPostEventEndpoint(new HttpPostConfiguration
         {
-            Url = server.BaseAddress, MaxRetries = 2
+            Url = server.BaseAddress,
+            MaxRetries = 2
         }, source, stateSink: states);
         endpoint.StartAsync();
 
@@ -90,7 +93,8 @@ public sealed class HttpPostTransportTests
         var states = new RecordingStateSink();
         await using var endpoint = new HttpPostEventEndpoint(new HttpPostConfiguration
         {
-            Url = server.BaseAddress, MaxRetries = 3
+            Url = server.BaseAddress,
+            MaxRetries = 3
         }, source, stateSink: states);
         endpoint.StartAsync();
 
@@ -123,7 +127,8 @@ public sealed class HttpPostTransportTests
         var states = new RecordingStateSink();
         await using var endpoint = new HttpPostEventEndpoint(new HttpPostConfiguration
         {
-            Url = server.BaseAddress, MaxRetries = 0
+            Url = server.BaseAddress,
+            MaxRetries = 0
         }, source, new QuickHandler((_, operation, _) =>
         {
             quick.TrySetResult(operation.Clone());

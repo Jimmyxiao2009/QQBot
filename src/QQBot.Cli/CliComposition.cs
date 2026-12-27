@@ -43,8 +43,11 @@ public sealed class CliComposition : IDisposable
     {
         var http = new HttpClient(new SocketsHttpHandler
         {
-            AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = System.Net.DecompressionMethods.None
-        }) { Timeout = TimeSpan.FromSeconds(15) };
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            AutomaticDecompression = System.Net.DecompressionMethods.None
+        })
+        { Timeout = TimeSpan.FromSeconds(15) };
         var composition = new CliComposition(builder, http);
 
         builder.UseProtocolFactory((runtime, accountId) =>
@@ -78,7 +81,9 @@ public sealed class CliComposition : IDisposable
             var resources = composition.GetAccountResources(runtime, accountId);
             var response = await resources.Api.HandleAsync(new OneBotRequest
             {
-                Action = action, Params = parameters, CancellationToken = cancellationToken
+                Action = action,
+                Params = parameters,
+                CancellationToken = cancellationToken
             }, cancellationToken);
             if (response.Status is not ("ok" or "async")) throw new InvalidOperationException(response.Wording);
             return response.Data?.Clone() ?? JsonSerializer.SerializeToElement<object?>(null);

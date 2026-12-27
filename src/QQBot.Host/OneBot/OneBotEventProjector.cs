@@ -60,12 +60,16 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
         _onError = onError ?? (_ => { });
         _ingress = Channel.CreateBounded<BotEvent>(new BoundedChannelOptions(capacity)
         {
-            SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.Wait,
+            SingleReader = true,
+            SingleWriter = false,
+            FullMode = BoundedChannelFullMode.Wait,
             AllowSynchronousContinuations = false
         });
         _outbox = Channel.CreateBounded<JsonElement>(new BoundedChannelOptions(capacity)
         {
-            SingleReader = false, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait,
+            SingleReader = false,
+            SingleWriter = true,
+            FullMode = BoundedChannelFullMode.Wait,
             AllowSynchronousContinuations = false
         });
         _heartbeatPump = PumpHeartbeatAsync(_lifetime.Token);
@@ -189,14 +193,21 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
                 {
                     TryPublishOutbox(OneBotEventSerializer.Serialize(new OneBotMetaEvent
                     {
-                        SelfId = Interlocked.Read(ref _selfId), Time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                        PostType = "meta_event", MetaEventType = "lifecycle", SubType = online ? "connect" : "disconnect"
+                        SelfId = Interlocked.Read(ref _selfId),
+                        Time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                        PostType = "meta_event",
+                        MetaEventType = "lifecycle",
+                        SubType = online ? "connect" : "disconnect"
                     }));
                 }
                 var heartbeat = new OneBotMetaEvent
                 {
-                    SelfId = Interlocked.Read(ref _selfId), Time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                    PostType = "meta_event", MetaEventType = "heartbeat", Online = online, Good = online,
+                    SelfId = Interlocked.Read(ref _selfId),
+                    Time = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                    PostType = "meta_event",
+                    MetaEventType = "heartbeat",
+                    Online = online,
+                    Good = online,
                     Interval = (long)HeartbeatInterval.TotalMilliseconds
                 };
                 TryPublishOutbox(OneBotEventSerializer.Serialize(heartbeat));
@@ -257,12 +268,16 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
                 var segments = OneBotMessageConverter.ToOneBot(message, messageId);
                 return new OneBotMessageEvent
                 {
-                    SelfId = LoginNumber(profile.Uin), Time = message.SentAt.ToUnixTimeSeconds(), PostType = "message",
+                    SelfId = LoginNumber(profile.Uin),
+                    Time = message.SentAt.ToUnixTimeSeconds(),
+                    PostType = "message",
                     MessageType = message.ChatId.IsGroup ? "group" : "private",
                     SubType = message.ChatId.IsGroup ? "normal" : "other",
-                    MessageId = messageId, UserId = message.IsMine ? LoginNumber(profile.Uin) : LoginNumber(message.SenderId),
+                    MessageId = messageId,
+                    UserId = message.IsMine ? LoginNumber(profile.Uin) : LoginNumber(message.SenderId),
                     GroupId = message.ChatId.IsGroup ? LoginNumber(message.ChatId.PeerId) : null,
-                    Message = CqCodec.ToJsonElement(segments), RawMessage = CqCodec.Serialize(segments),
+                    Message = CqCodec.ToJsonElement(segments),
+                    RawMessage = CqCodec.Serialize(segments),
                     Sender = new OneBotSender
                     {
                         UserId = message.IsMine ? LoginNumber(profile.Uin) : LoginNumber(message.SenderId),
@@ -286,8 +301,13 @@ public sealed class OneBotEventProjector : IOneBotEventSource, IAccountEventPubl
         var profile = await _api.GetAccountAsync(cancellationToken).ConfigureAwait(false);
         return new OneBotRequestEvent
         {
-            SelfId = LoginNumber(profile.Uin), Time = notice.OccurredAt.ToUnixTimeSeconds(), PostType = "request",
-            RequestType = "friend", SubType = null, UserId = LoginNumber(request.Uin), Comment = request.Message,
+            SelfId = LoginNumber(profile.Uin),
+            Time = notice.OccurredAt.ToUnixTimeSeconds(),
+            PostType = "request",
+            RequestType = "friend",
+            SubType = null,
+            UserId = LoginNumber(request.Uin),
+            Comment = request.Message,
             Flag = request.RequestId,
             QuickOperations = new OneBotQuickOperations { Approve = true }
         };

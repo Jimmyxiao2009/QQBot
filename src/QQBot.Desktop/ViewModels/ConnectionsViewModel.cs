@@ -65,8 +65,13 @@ public sealed class ConnectionsViewModel : PageViewModel
     {
         Editor = new ConnectionEdit
         {
-            Id = item.Id, Kind = item.Kind, Target = item.Target, AccountId = item.AccountId,
-            Enabled = item.Enabled, Status = item.Status, Error = item.Error,
+            Id = item.Id,
+            Kind = item.Kind,
+            Target = item.Target,
+            AccountId = item.AccountId,
+            Enabled = item.Enabled,
+            Status = item.Status,
+            Error = item.Error,
         };
     }
 

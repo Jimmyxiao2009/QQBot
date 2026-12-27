@@ -64,7 +64,8 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
             AllowAutoRedirect = false,
             UseCookies = false,
             AutomaticDecompression = System.Net.DecompressionMethods.None
-        }) { Timeout = TimeSpan.FromSeconds(30) };
+        })
+        { Timeout = TimeSpan.FromSeconds(30) };
         _timeProvider = timeProvider ?? TimeProvider.System;
         StateMachine.StateChanged += OnStateChanged;
     }
@@ -309,7 +310,8 @@ public sealed partial class QqProtocol : IQQProtocol, IAsyncDisposable
             lock (_sync) _terminalFailure ??= new QqKickedOfflineException(_accountId, exception.Message);
             StateMachine.TryTransition(AccountState.SessionExpired);
             _events.TryWrite(new NoticeBotEvent(_accountId, "kick:offline:" + StateMachine.Version,
-                BotNoticeKind.KickOffline, _timeProvider.GetUtcNow()) { NoticeId = "kick-offline" });
+                BotNoticeKind.KickOffline, _timeProvider.GetUtcNow())
+            { NoticeId = "kick-offline" });
             _ = DeleteExpiredTicketsAsync();
             return;
         }

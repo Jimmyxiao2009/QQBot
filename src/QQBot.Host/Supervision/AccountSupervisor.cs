@@ -165,7 +165,7 @@ public sealed class AccountSupervisor : IAsyncDisposable
             _log.Write("error", "account", LastError, new() { ["account"] = Id.Value });
             return false;
         }
-                ReconnectAttempt = attempt;
+        ReconnectAttempt = attempt;
         if (State is AccountState.AwaitingLogin or AccountState.AwaitingScan or AccountState.AwaitingConfirmation or AccountState.LoggingIn)
             Transition(AccountState.Connecting);
         Transition(AccountState.Reconnecting);

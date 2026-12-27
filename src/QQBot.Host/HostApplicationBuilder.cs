@@ -81,7 +81,8 @@ public sealed class HostApplicationBuilder
         var channel = System.Threading.Channels.Channel.CreateBounded<HostEvent>(new System.Threading.Channels.BoundedChannelOptions(2048)
         {
             FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest,
-            SingleReader = false, SingleWriter = false
+            SingleReader = false,
+            SingleWriter = false
         });
         var runtime = new HostRuntime(_configuration, _configPath, factory, _protocol is not null || _runtimeProtocol is not null, log, metrics, credentials, accountStore, _connections, _apiInvoker, _nativeDiagnostics, null)
         {

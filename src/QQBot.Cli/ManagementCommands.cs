@@ -39,7 +39,9 @@ public static class ManagementCommands
             await using var client = new ManagementClient(stream, context.Configuration.Management.MaxFrameBytes, invocation.Timeout);
             var notifications = Channel.CreateBounded<JsonElement>(new BoundedChannelOptions(1024)
             {
-                SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.DropOldest
+                SingleReader = true,
+                SingleWriter = false,
+                FullMode = BoundedChannelFullMode.DropOldest
             });
             client.Notification += item => notifications.Writer.TryWrite(item);
             await client.AuthenticateAsync(ManagementClient.ReadToken(context.Configuration), cancellationToken);
@@ -117,8 +119,12 @@ public static class ManagementCommands
         var challenge = ReadChallenge(result, context.DataDirectory, accountId);
         output.Result(new
         {
-            ok = true, accountId, stage = challenge.Stage, expiresAt = challenge.ExpiresAt,
-            qrCodePath = challenge.Path, message = challenge.Message,
+            ok = true,
+            accountId,
+            stage = challenge.Stage,
+            expiresAt = challenge.ExpiresAt,
+            qrCodePath = challenge.Path,
+            message = challenge.Message,
             waiting = invocation.WaitForLogin
         });
         if (!invocation.WaitForLogin) return ExitCodes.Success;

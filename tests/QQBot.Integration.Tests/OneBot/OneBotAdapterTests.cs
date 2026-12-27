@@ -73,7 +73,9 @@ public sealed class OneBotAdapterTests : IDisposable
         var key = new ProtocolMessageKey(protocol.AccountId, PeerKind.Private, "20002", record.Key.ProtocolSequence, record.Key.ProtocolRandom, record.Key.ProtocolTimestamp);
         protocol.Messages[key] = new ChatMessage(protocol.AccountId, core.Chat, "20002", DateTimeOffset.FromUnixTimeSeconds(1_700_000_001))
         {
-            SenderName = "Peer", ProtocolKey = key, Segments = [.. core.Segments]
+            SenderName = "Peer",
+            ProtocolKey = key,
+            Segments = [.. core.Segments]
         };
         var got = await InvokeAsync(handler, "get_msg", $"{{\"message_id\":{id}}}");
         Assert.Equal(0, got.Retcode);
@@ -150,7 +152,9 @@ public sealed class OneBotAdapterTests : IDisposable
         var key = new ProtocolMessageKey(protocol.AccountId, PeerKind.Private, "20002", record.Key.ProtocolSequence, record.Key.ProtocolRandom, record.Key.ProtocolTimestamp);
         protocol.Messages[key] = new ChatMessage(protocol.AccountId, key.ChatId, "20002", DateTimeOffset.UtcNow)
         {
-            ProtocolKey = key, SenderName = "Peer", Segments = [MessageSegment.Text("delete me")]
+            ProtocolKey = key,
+            SenderName = "Peer",
+            Segments = [MessageSegment.Text("delete me")]
         };
         var payload = JsonSerializer.SerializeToElement(new { self_id = 10001, post_type = "message", message_type = "private", message_id = id, user_id = 20002 });
         var operation = JsonSerializer.SerializeToElement(new { delete = true });
@@ -233,7 +237,9 @@ public sealed class OneBotAdapterTests : IDisposable
         var key = new ProtocolMessageKey(protocol.AccountId, PeerKind.Group, "20002", 42, 7, 1_700_000_000);
         var message = new ChatMessage(protocol.AccountId, key.ChatId, "30003", DateTimeOffset.FromUnixTimeSeconds(1_700_000_001))
         {
-            SenderName = "Alice", ProtocolKey = key, Segments = [MessageSegment.Text("hi"), MessageSegment.At("10001")]
+            SenderName = "Alice",
+            ProtocolKey = key,
+            Segments = [MessageSegment.Text("hi"), MessageSegment.At("10001")]
         };
         var realtime = MessageBotEvent.FromMessage(message, DateTimeOffset.UtcNow);
         Assert.True(projector.TryPublish(realtime));
@@ -335,7 +341,8 @@ public sealed class OneBotAdapterTests : IDisposable
         var key = new ProtocolMessageKey(protocol.AccountId, PeerKind.Private, "20002", 20, 1, 1_700_000_000);
         var message = new ChatMessage(protocol.AccountId, key.ChatId, "20002", DateTimeOffset.UtcNow)
         {
-            ProtocolKey = key, Segments = [MessageSegment.Text("retry")]
+            ProtocolKey = key,
+            Segments = [MessageSegment.Text("retry")]
         };
         projector.TryPublish(MessageBotEvent.FromMessage(message, DateTimeOffset.UtcNow, "transient"));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -366,7 +373,8 @@ public sealed class OneBotAdapterTests : IDisposable
         var key = new ProtocolMessageKey(protocol.AccountId, PeerKind.Private, "20002", 21, 1, 1_700_000_000);
         var message = new ChatMessage(protocol.AccountId, key.ChatId, "20002", DateTimeOffset.UtcNow)
         {
-            ProtocolKey = key, Segments = [MessageSegment.Text("cannot project")]
+            ProtocolKey = key,
+            Segments = [MessageSegment.Text("cannot project")]
         };
         projector.TryPublish(MessageBotEvent.FromMessage(message, DateTimeOffset.UtcNow, "persistent"));
         await terminal.Task.WaitAsync(TimeSpan.FromSeconds(5));

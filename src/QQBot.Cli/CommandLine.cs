@@ -44,74 +44,74 @@ public static class CommandLine
         {
             var token = args[i];
             if (token == "--help" or "-h") { help = true; continue; }
-            if (token == "--version" or "-V") { version = true; continue; }
-            if (!token.StartsWith('-'))
+        if (token == "--version" or "-V") { version = true; continue; }
+        if (!token.StartsWith('-'))
+        {
+            if (recognized) throw new UsageException($"Unexpected argument '{token}'.");
+            command = token switch
             {
-                if (recognized) throw new UsageException($"Unexpected argument '{token}'.");
-                command = token switch
-                {
-                    "run" => CliCommand.Run,
-                    "status" => CliCommand.Status,
-                    "version" => CliCommand.Version,
-                    "doctor" => CliCommand.Doctor,
-                    "config" => CliCommand.ConfigValidate,
-                    "accounts" => CliCommand.AccountsList,
-                    "connections" => CliCommand.ConnectionsList,
-                    "logs" => CliCommand.Logs,
-                    _ => throw new UsageException($"Unknown command '{token}'. Use --help for usage.")
-                };
-                recognized = true;
-                positional.Add(token);
-                continue;
-            }
-
-            if (token == "--json") { SetOnce(options, token); json = true; continue; }
-            if (token == "--follow") { SetOnce(options, token); follow = true; continue; }
-            if (token == "--no-wait") { SetOnce(options, token); wait = false; continue; }
-
-            var separator = token.IndexOf('=');
-            var name = separator >= 0 ? token[..separator] : token;
-            string Value()
-            {
-                SetOnce(options, name);
-                if (separator >= 0) return token[(separator + 1)..];
-                if (++i >= args.Count || args[i].StartsWith('-')) throw new UsageException($"Option '{name}' requires a value.");
-                return args[i];
-            }
-
-            switch (name)
-            {
-                case "--config": config = Required(Value(), name); break;
-                case "--data-dir": dataDir = Required(Value(), name); break;
-                case "--timeout":
-                    if (!int.TryParse(Value(), out var seconds) || seconds is < 1 or > 3600)
-                        throw new UsageException("--timeout must be an integer from 1 to 3600 seconds.");
-                    timeout = TimeSpan.FromSeconds(seconds);
-                    break;
-                case "--account": account = Required(Value(), name); break;
-                case "--connection": connection = Required(Value(), name); break;
-                case "--limit":
-                    if (!int.TryParse(Value(), out limit) || limit is < 1 or > 1000)
-                        throw new UsageException("--limit must be an integer from 1 to 1000.");
-                    break;
-                case "--category": category = Required(Value(), name); break;
-                case "--level": level = Required(Value(), name); break;
-                case "--since":
-                    since = Value();
-                    if (!DateTimeOffset.TryParse(since, out _)) throw new UsageException("--since must be an ISO 8601 date/time.");
-                    break;
-                default: throw new UsageException($"Unknown option '{name}'.");
-            }
+                "run" => CliCommand.Run,
+                "status" => CliCommand.Status,
+                "version" => CliCommand.Version,
+                "doctor" => CliCommand.Doctor,
+                "config" => CliCommand.ConfigValidate,
+                "accounts" => CliCommand.AccountsList,
+                "connections" => CliCommand.ConnectionsList,
+                "logs" => CliCommand.Logs,
+                _ => throw new UsageException($"Unknown command '{token}'. Use --help for usage.")
+            };
+            recognized = true;
+            positional.Add(token);
+            continue;
         }
+
+        if (token == "--json") { SetOnce(options, token); json = true; continue; }
+        if (token == "--follow") { SetOnce(options, token); follow = true; continue; }
+        if (token == "--no-wait") { SetOnce(options, token); wait = false; continue; }
+
+        var separator = token.IndexOf('=');
+        var name = separator >= 0 ? token[..separator] : token;
+        string Value()
+        {
+            SetOnce(options, name);
+            if (separator >= 0) return token[(separator + 1)..];
+            if (++i >= args.Count || args[i].StartsWith('-')) throw new UsageException($"Option '{name}' requires a value.");
+            return args[i];
+        }
+
+        switch (name)
+        {
+            case "--config": config = Required(Value(), name); break;
+            case "--data-dir": dataDir = Required(Value(), name); break;
+            case "--timeout":
+                if (!int.TryParse(Value(), out var seconds) || seconds is < 1 or > 3600)
+                    throw new UsageException("--timeout must be an integer from 1 to 3600 seconds.");
+                timeout = TimeSpan.FromSeconds(seconds);
+                break;
+            case "--account": account = Required(Value(), name); break;
+            case "--connection": connection = Required(Value(), name); break;
+            case "--limit":
+                if (!int.TryParse(Value(), out limit) || limit is < 1 or > 1000)
+                    throw new UsageException("--limit must be an integer from 1 to 1000.");
+                break;
+            case "--category": category = Required(Value(), name); break;
+            case "--level": level = Required(Value(), name); break;
+            case "--since":
+                since = Value();
+                if (!DateTimeOffset.TryParse(since, out _)) throw new UsageException("--since must be an ISO 8601 date/time.");
+                break;
+            default: throw new UsageException($"Unknown option '{name}'.");
+        }
+    }
 
         if (help || version) return new CliInvocation(CliCommand.Version, config, dataDir, json, timeout);
         if (!recognized) throw new UsageException("A command is required.");
 
-        command = ResolveCompound(command, positional);
-        ValidateCommandOptions(command, options);
-        if (account is not null && command is not (CliCommand.AccountsLogin or CliCommand.AccountsLogout))
+    command = ResolveCompound(command, positional);
+    ValidateCommandOptions(command, options);
+        if (account is not null && command is not(CliCommand.AccountsLogin or CliCommand.AccountsLogout))
             throw new UsageException("--account is only valid for 'accounts login' and 'accounts logout'.");
-        if (connection is not null && command is not (CliCommand.ConnectionsStart or CliCommand.ConnectionsStop))
+        if (connection is not null && command is not(CliCommand.ConnectionsStart or CliCommand.ConnectionsStop))
             throw new UsageException("--connection is only valid for 'connections start' and 'connections stop'.");
         if (command is CliCommand.AccountsLogin or CliCommand.AccountsLogout)
             account = RequiredOption(account, "--account");

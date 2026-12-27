@@ -23,7 +23,8 @@ namespace QQBot.Protocol.Sync
                         return type.IntValue == 187 || type.IntValue == 191;
                 }
                 catch (Exception ex) when (ex is InvalidDataException || ex is EndOfStreamException ||
-                    ex is IndexOutOfRangeException || ex is ArgumentException || ex is OverflowException) { }
+                    ex is IndexOutOfRangeException || ex is ArgumentException || ex is OverflowException)
+                { }
             }
             return false;
         }
@@ -47,7 +48,9 @@ namespace QQBot.Protocol.Sync
         // Match the notification effect only. We do not block the underlying message stream.
         public static Dictionary<long, bool> PhoneRules() => new Dictionary<long, bool>
         {
-            [1] = false, [2] = true, [3] = true
+            [1] = false,
+            [2] = true,
+            [3] = true
         };
 
         public static string GroupStateLabel(long value)
@@ -155,17 +158,17 @@ namespace QQBot.Protocol.Sync
                 if (!JceReader.Find(nested, 0, out type) || type.IntValue != 0x27 ||
                     !JceReader.Find(nested, 10, out data) || data.Type != 13) continue;
                 foreach (var forward in Children(data.BytesValue, 1))
-                foreach (var info in Children(forward, 20))
-                foreach (var buffer in Children(info, 1))
-                {
-                    if (PbReader.GetUint(buffer, 3) != 0) continue;
-                    ulong code = PbReader.GetUint(buffer, 2);
-                    bool group = code != 0;
-                    ulong id = group ? code : PbReader.GetUint(buffer, 1);
-                    probe?.Push(group, id, buffer);
-                    if (id != 0)
-                        changes.Read((group ? "g:" : "f:") + id.ToString(CultureInfo.InvariantCulture), group, buffer);
-                }
+                    foreach (var info in Children(forward, 20))
+                        foreach (var buffer in Children(info, 1))
+                        {
+                            if (PbReader.GetUint(buffer, 3) != 0) continue;
+                            ulong code = PbReader.GetUint(buffer, 2);
+                            bool group = code != 0;
+                            ulong id = group ? code : PbReader.GetUint(buffer, 1);
+                            probe?.Push(group, id, buffer);
+                            if (id != 0)
+                                changes.Read((group ? "g:" : "f:") + id.ToString(CultureInfo.InvariantCulture), group, buffer);
+                        }
             }
             return changes;
         }

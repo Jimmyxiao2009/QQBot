@@ -42,7 +42,11 @@ public static class ManagementApi
         {
             connection = new
             {
-                edit.Id, edit.Kind, edit.Target, edit.AccountId, edit.Enabled,
+                edit.Id,
+                edit.Kind,
+                edit.Target,
+                edit.AccountId,
+                edit.Enabled,
                 accessToken = string.IsNullOrEmpty(edit.AccessToken) ? null : edit.AccessToken,
             },
         }, ct);

@@ -120,9 +120,12 @@ public sealed class QQBotOneBotQuickOperationHandler : IOneBotQuickOperationHand
             }
             var send = new OneBotSendMessageParameters
             {
-                MessageType = messageType, GroupId = groupId,
+                MessageType = messageType,
+                GroupId = groupId,
                 UserId = groupId.HasValue ? null : RequiredInt64(eventPayload, "user_id"),
-                Message = reply, AutoEscape = autoEscape, Segments = segments
+                Message = reply,
+                AutoEscape = autoEscape,
+                Segments = segments
             };
             lastResult = groupId.HasValue
                 ? await _api.SendGroupMsgAsync(send, cancellationToken).ConfigureAwait(false)

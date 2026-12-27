@@ -26,7 +26,9 @@ public sealed class BoundedStructuredLog : IDisposable
         Directory.CreateDirectory(configuration.Directory);
         var channel = System.Threading.Channels.Channel.CreateBounded<StructuredLogEntry>(new BoundedChannelOptions(liveCapacity)
         {
-            FullMode = BoundedChannelFullMode.DropOldest, SingleReader = false, SingleWriter = false
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = false,
+            SingleWriter = false
         });
         _live = channel;
         ChannelReader = channel.Reader;

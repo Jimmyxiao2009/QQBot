@@ -354,14 +354,18 @@ public sealed class QQBotOneBotApiHandler : UnsupportedOneBotOperations, IOneBot
 
     private static JsonElement GroupResult(GroupInfo group) => JsonSerializer.SerializeToElement(new
     {
-        group_id = LoginNumber(group.GroupUin), group_name = group.GroupName,
-        member_count = group.MemberCount, max_member_count = group.MaxMemberCount
+        group_id = LoginNumber(group.GroupUin),
+        group_name = group.GroupName,
+        member_count = group.MemberCount,
+        max_member_count = group.MaxMemberCount
     }, OneBotJson.Options);
 
     private static JsonElement MemberResult(GroupMember member) => JsonSerializer.SerializeToElement(new
     {
-        group_id = LoginNumber(member.Group.PeerId), user_id = LoginNumber(member.Uin),
-        nickname = member.Nickname, card = member.Card,
+        group_id = LoginNumber(member.Group.PeerId),
+        user_id = LoginNumber(member.Uin),
+        nickname = member.Nickname,
+        card = member.Card,
         role = member.Role switch { GroupRole.Owner => "owner", GroupRole.Admin => "admin", _ => "member" },
         title = member.Title
     }, OneBotJson.Options);

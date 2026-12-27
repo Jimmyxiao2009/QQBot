@@ -230,7 +230,10 @@ public sealed class PlatformCredentialStore : ISecureCredentialStore, QQBot.Core
     {
         var start = new System.Diagnostics.ProcessStartInfo("security")
         {
-            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
         };
         if (command == "add-generic-password")
         {

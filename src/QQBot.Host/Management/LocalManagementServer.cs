@@ -234,7 +234,9 @@ public sealed class LocalManagementServer : IAsyncDisposable
         private readonly CancellationToken _serverToken;
         private readonly Channel<byte[]> _outbound = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(256)
         {
-            FullMode = BoundedChannelFullMode.Wait, SingleReader = true, SingleWriter = false
+            FullMode = BoundedChannelFullMode.Wait,
+            SingleReader = true,
+            SingleWriter = false
         });
         private readonly Task _writer;
         public ClientSession(Socket socket, CancellationToken serverToken)

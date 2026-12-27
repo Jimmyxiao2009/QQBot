@@ -123,7 +123,8 @@ public sealed class SqliteAccountStore : IAccountStore, IDisposable
     public string RootDirectory => _directory;
     private static AccountProfile FromRecord(ProfileRecord record) => new(AccountId.Create(record.Id), record.Uin, record.Nickname)
     {
-        Signature = record.Signature, AvatarUrl = record.AvatarUrl
+        Signature = record.Signature,
+        AvatarUrl = record.AvatarUrl
     };
     public void Dispose() { _connection.Dispose(); _gate.Dispose(); }
 }

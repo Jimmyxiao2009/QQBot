@@ -348,7 +348,7 @@ namespace QQBot.Protocol.Messaging
                 if (end < 0 || end - i > 10) continue;
                 var face = Find(text.Substring(i + 1, end - i - 1));
                 if (face == null) continue;
-                    if (i > start) yield return new Part { Text = text.Substring(start, i - start) };
+                if (i > start) yield return new Part { Text = text.Substring(start, i - start) };
                 yield return new Part { Face = face };
                 start = end + 1;
                 i = end;

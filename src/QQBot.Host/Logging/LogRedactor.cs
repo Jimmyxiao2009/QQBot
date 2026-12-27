@@ -28,7 +28,9 @@ public sealed partial class LogRedactor : ILogRedactor
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)) return "[invalid-url]";
         var builder = new UriBuilder(uri)
         {
-            UserName = "", Password = "", Fragment = "",
+            UserName = "",
+            Password = "",
+            Fragment = "",
             Query = RedactQuery(uri.Query)
         };
         return builder.Uri.AbsoluteUri;

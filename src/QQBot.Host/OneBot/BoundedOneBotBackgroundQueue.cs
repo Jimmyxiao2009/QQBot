@@ -21,7 +21,9 @@ public sealed class BoundedOneBotBackgroundQueue : QQBot.OneBot.IOneBotBackgroun
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _queue = Channel.CreateBounded<Func<CancellationToken, Task>>(new BoundedChannelOptions(capacity)
         {
-            FullMode = BoundedChannelFullMode.Wait, SingleReader = true, SingleWriter = false
+            FullMode = BoundedChannelFullMode.Wait,
+            SingleReader = true,
+            SingleWriter = false
         });
         _worker = Task.Run(ProcessAsync);
     }

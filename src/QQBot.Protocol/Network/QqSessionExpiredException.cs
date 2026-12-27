@@ -29,7 +29,8 @@ public static class OfflinePushParser
             byte[]? payload = null;
             try { payload = JceReader.ExtractPayload(body, null); }
             catch (Exception exception) when (exception is InvalidDataException or EndOfStreamException or
-                IndexOutOfRangeException or ArgumentException or OverflowException) { }
+                IndexOutOfRangeException or ArgumentException or OverflowException)
+            { }
 
             if (payload is { Length: > 0 })
             {
@@ -44,7 +45,8 @@ public static class OfflinePushParser
                         return combined.Trim();
                 }
                 catch (Exception exception) when (exception is InvalidDataException or EndOfStreamException or
-                    IndexOutOfRangeException or ArgumentException or OverflowException) { }
+                    IndexOutOfRangeException or ArgumentException or OverflowException)
+                { }
             }
 
             try
@@ -55,7 +57,8 @@ public static class OfflinePushParser
                 if (!string.IsNullOrWhiteSpace(reason)) return reason.Trim();
             }
             catch (Exception exception) when (exception is InvalidDataException or EndOfStreamException or
-                IndexOutOfRangeException or ArgumentException or OverflowException) { }
+                IndexOutOfRangeException or ArgumentException or OverflowException)
+            { }
         }
         return "账号已在其他设备登录或被强制下线，请重新扫码登录";
     }

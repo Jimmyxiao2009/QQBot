@@ -102,34 +102,34 @@ public sealed class HostRuntime : IAsyncDisposable
         }
         try
         {
-        var enabledConnections = _connections.Values
-            .Where(connection => Configuration.Connections.FirstOrDefault(x => x.Id == connection.ConnectionId)?.Enabled == true)
-            .ToArray();
-        var connectionFailures = new List<(IOneBotConnection Connection, Exception Error)>();
-        foreach (var connection in enabledConnections)
-        {
-            try { await connection.StartAsync(_lifetime.Token); }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-            catch (Exception ex) { connectionFailures.Add((connection, ex)); }
-        }
-        if (enabledConnections.Length > 0 && connectionFailures.Count == enabledConnections.Length)
-        {
-            var failure = new AggregateException("All enabled OneBot connections failed to start.", connectionFailures.Select(x => x.Error));
+            var enabledConnections = _connections.Values
+                .Where(connection => Configuration.Connections.FirstOrDefault(x => x.Id == connection.ConnectionId)?.Enabled == true)
+                .ToArray();
+            var connectionFailures = new List<(IOneBotConnection Connection, Exception Error)>();
             foreach (var connection in enabledConnections)
             {
-                try { await connection.StopAsync(CancellationToken.None); }
-                catch (Exception stopError) { Log.Write("warn", "connection", "Connection cleanup after startup failure also failed.", new() { ["connection"] = connection.ConnectionId, ["error"] = stopError.Message }); }
+                try { await connection.StartAsync(_lifetime.Token); }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                catch (Exception ex) { connectionFailures.Add((connection, ex)); }
             }
-            await Task.WhenAll(_supervisors.Values.Select(x => x.StopAsync()));
-            await _management.StopAsync();
-            throw failure;
-        }
-        foreach (var item in connectionFailures)
-        {
-            var connectionFailure = item.Error as AggregateException ?? new AggregateException(item.Error);
-            foreach (var ex in connectionFailure.Flatten().InnerExceptions)
-                Log.Write("error", "connection", "Connection startup failed; sibling connections continue independently.", new() { ["connection"] = item.Connection.ConnectionId, ["error"] = ex.Message });
-        }
+            if (enabledConnections.Length > 0 && connectionFailures.Count == enabledConnections.Length)
+            {
+                var failure = new AggregateException("All enabled OneBot connections failed to start.", connectionFailures.Select(x => x.Error));
+                foreach (var connection in enabledConnections)
+                {
+                    try { await connection.StopAsync(CancellationToken.None); }
+                    catch (Exception stopError) { Log.Write("warn", "connection", "Connection cleanup after startup failure also failed.", new() { ["connection"] = connection.ConnectionId, ["error"] = stopError.Message }); }
+                }
+                await Task.WhenAll(_supervisors.Values.Select(x => x.StopAsync()));
+                await _management.StopAsync();
+                throw failure;
+            }
+            foreach (var item in connectionFailures)
+            {
+                var connectionFailure = item.Error as AggregateException ?? new AggregateException(item.Error);
+                foreach (var ex in connectionFailure.Flatten().InnerExceptions)
+                    Log.Write("error", "connection", "Connection startup failed; sibling connections continue independently.", new() { ["connection"] = item.Connection.ConnectionId, ["error"] = ex.Message });
+            }
         }
         catch
         {
@@ -168,8 +168,11 @@ public sealed class HostRuntime : IAsyncDisposable
         var native = NativeDiagnostics?.Invoke();
         return new
         {
-            configPath = ConfigPath, configValid = true, dataDirectory = Path.GetDirectoryName(AccountStore.RootDirectory),
-            managementListen = Configuration.Management.Listen, managementTokenFile = Configuration.Management.TokenFile,
+            configPath = ConfigPath,
+            configValid = true,
+            dataDirectory = Path.GetDirectoryName(AccountStore.RootDirectory),
+            managementListen = Configuration.Management.Listen,
+            managementTokenFile = Configuration.Management.TokenFile,
             storage = new { accountsDatabase = Path.Combine(AccountStore.RootDirectory, "accounts.db"), schemaVersion = 1 },
             credentialStore = new { requested = Configuration.Security.CredentialStore, active = Credentials.Mode, headlessKeyFileAllowed = Configuration.Security.AllowHeadlessKeyFile },
             native = native ?? new { status = "not_configured", message = "No native diagnostics provider registered; native availability is unknown." },
@@ -303,7 +306,8 @@ public sealed class HostRuntime : IAsyncDisposable
                 throw new InvalidOperationException("connection.enabled must be a boolean.");
             connection = new ConnectionConfiguration
             {
-                Id = RequiredConnectionString(element, "id"), AccountId = RequiredConnectionString(element, "accountId"),
+                Id = RequiredConnectionString(element, "id"),
+                AccountId = RequiredConnectionString(element, "accountId"),
                 Enabled = !element.TryGetProperty("enabled", out var enabled) || enabled.GetBoolean()
             };
             var kind = RequiredConnectionString(element, "kind").ToLowerInvariant();
@@ -397,7 +401,9 @@ public sealed class HostRuntime : IAsyncDisposable
             case LoginChallengeHostEvent challenge:
                 _ = _management.PublishNotificationAsync("account.login-challenge", new
                 {
-                    accountId = challenge.AccountId.Value, stage = challenge.Challenge.Stage.ToString(), expiresAt = challenge.Challenge.ExpiresAt,
+                    accountId = challenge.AccountId.Value,
+                    stage = challenge.Challenge.Stage.ToString(),
+                    expiresAt = challenge.Challenge.ExpiresAt,
                     message = challenge.Challenge.Message,
                     qrCodePngBase64 = challenge.Challenge.QrCodePng is null ? null : Convert.ToBase64String(challenge.Challenge.QrCodePng)
                 });
@@ -418,16 +424,16 @@ public sealed class HostRuntime : IAsyncDisposable
 
     private async Task PumpEventsAsync(Action<HostEvent>? sink)
     {
-            try
+        try
+        {
+            await foreach (var entry in Log.ChannelReader.ReadAllAsync(_lifetime.Token))
             {
-                await foreach (var entry in Log.ChannelReader.ReadAllAsync(_lifetime.Token))
-                {
-                    var hostEvent = new LogHostEvent(entry);
-                    Publish(hostEvent);
-                    sink?.Invoke(hostEvent);
-                }
+                var hostEvent = new LogHostEvent(entry);
+                Publish(hostEvent);
+                sink?.Invoke(hostEvent);
             }
-            catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
     }
 
     private async Task PumpMetricsAsync()

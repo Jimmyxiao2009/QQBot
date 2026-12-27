@@ -124,13 +124,17 @@ public sealed class ReverseTransportTests
         {
             Url = server.BaseAddress.Replace("http", "ws") + "/api",
             Mode = ReverseConnectionMode.Api,
-            InitialDelay = TimeSpan.FromMilliseconds(100), MaxDelay = TimeSpan.FromMilliseconds(100), Jitter = 0
+            InitialDelay = TimeSpan.FromMilliseconds(100),
+            MaxDelay = TimeSpan.FromMilliseconds(100),
+            Jitter = 0
         }, new RecordingHandler((request, _) => Task.FromResult(OneBotResponse.Ok(null, request.Echo))), source);
         await using var events = new ReverseEventStream(new ReverseWebSocketConfiguration
         {
             Url = server.BaseAddress.Replace("http", "ws") + "/event",
             Mode = ReverseConnectionMode.Events,
-            InitialDelay = TimeSpan.FromMilliseconds(100), MaxDelay = TimeSpan.FromMilliseconds(100), Jitter = 0
+            InitialDelay = TimeSpan.FromMilliseconds(100),
+            MaxDelay = TimeSpan.FromMilliseconds(100),
+            Jitter = 0
         }, source, selfId: 10001);
         api.StartAsync();
         events.StartAsync();
