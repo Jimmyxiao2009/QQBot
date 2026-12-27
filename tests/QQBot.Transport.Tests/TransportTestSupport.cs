@@ -106,13 +106,13 @@ internal static class TestAsync
     }
 
     public static Task SendJsonAsync(WebSocket socket, object value, CancellationToken cancellationToken = default) =>
-        socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(value), WebSocketMessageType.Text, true, cancellationToken).AsTask();
+        socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(value), WebSocketMessageType.Text, true, cancellationToken);
 
     public static async Task<JsonDocument> ReceiveJsonAsync(WebSocket socket, CancellationToken cancellationToken = default)
     {
         var buffer = new byte[8192];
         using var message = new MemoryStream();
-        WebSocketReceiveResult result;
+        ValueWebSocketReceiveResult result;
         do
         {
             result = await socket.ReceiveAsync(buffer.AsMemory(), cancellationToken);

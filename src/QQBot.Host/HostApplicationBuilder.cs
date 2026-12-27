@@ -3,6 +3,7 @@ using QQBot.Core.Identity;
 using QQBot.Core.Protocol;
 using QQBot.Host.Configuration;
 using QQBot.Host.Connections;
+using QQBot.Host.Events;
 using QQBot.Host.Logging;
 using QQBot.Host.Management;
 using QQBot.Host.Metrics;

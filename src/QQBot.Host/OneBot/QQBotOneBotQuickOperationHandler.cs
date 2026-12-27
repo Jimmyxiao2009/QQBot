@@ -1,5 +1,6 @@
 using System.Text.Json;
 using QQBot.Core.Identity;
+using QQBot.Core.Protocol;
 using QQBot.Core.Storage;
 using QQBot.Host.Resources;
 using QQBot.OneBot;

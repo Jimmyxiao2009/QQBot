@@ -4,6 +4,7 @@ using QQBot.Core.Identity;
 using QQBot.Core.Models;
 using QQBot.Core.Protocol;
 using QQBot.Core.Storage;
+using QQBot.OneBot;
 using QQBot.Host.Resources;
 using OBMessage = QQBot.OneBot.Messages.MessageSegment;
 using OBCq = QQBot.OneBot.Messages.CqCodec;

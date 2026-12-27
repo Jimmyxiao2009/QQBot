@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using QQBot.Core.Events;
 using QQBot.Core.Identity;
+using QQBot.Core.Protocol;
 using QQBot.Host.Configuration;
 using QQBot.Host.Connections;
 using QQBot.Host.Events;

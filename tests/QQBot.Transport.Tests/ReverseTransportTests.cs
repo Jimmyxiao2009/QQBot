@@ -64,7 +64,7 @@ public sealed class ReverseTransportTests
         }, new RecordingHandler((request, _) => Task.FromResult(OneBotResponse.Ok(
             JsonSerializer.SerializeToElement(new { called = request.Action }), request.Echo))), source, states, 10001);
 
-        endpoint.StartAsync();
+        await endpoint.StartAsync();
         var socket = await accepted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("Bearer test-only", authorization);
         Assert.Equal("API", role);
@@ -136,8 +136,8 @@ public sealed class ReverseTransportTests
             MaxDelay = TimeSpan.FromMilliseconds(100),
             Jitter = 0
         }, source, selfId: 10001);
-        api.StartAsync();
-        events.StartAsync();
+        await api.StartAsync();
+        await events.StartAsync();
 
         var apiSocket = await apiAccepted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var eventSocket = await eventAccepted.Task.WaitAsync(TimeSpan.FromSeconds(5));

@@ -84,7 +84,7 @@ public sealed class TransportTests
         using var client = new HttpClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, server.BaseAddress + "/get_status");
         request.Headers.Host = "attacker.example";
-        request.Headers.Origin = "http://attacker.example";
+        request.Headers.TryAddWithoutValidation("Origin", "http://attacker.example");
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
 
@@ -204,7 +204,7 @@ public sealed class TransportTests
             AccessToken = "test-only"
         });
         await server.StartAsync();
-        await using var socket = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
+        using var socket = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "meta_event", self_id = 10001L }));
         using var eventDocument = await TestAsync.ReceiveJsonAsync(socket);
         Assert.Equal("meta_event", eventDocument.RootElement.GetProperty("post_type").GetString());
@@ -224,8 +224,8 @@ public sealed class TransportTests
             AccessToken = "test-only"
         }, new RecordingHandler(), source);
         await server.StartAsync();
-        await using var first = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
-        await using var second = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
+        using var first = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
+        using var second = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
 
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "notice", sequence = 9 }));
 
@@ -245,7 +245,7 @@ public sealed class TransportTests
             AccessToken = "test-only"
         }, new RecordingHandler((request, _) => Task.FromResult(OneBotResponse.Ok(null, request.Echo))), source);
         await server.StartAsync();
-        await using var socket = await TestAsync.ConnectAsync(
+        using var socket = await TestAsync.ConnectAsync(
             new Uri(TestAsync.WebSocketUri(server.BoundEndpoint), "/api"), "test-only");
 
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "notice" }));
@@ -264,7 +264,7 @@ public sealed class TransportTests
             AccessToken = "test-only"
         }, new RecordingHandler(), source);
         await server.StartAsync();
-        await using var socket = await TestAsync.ConnectAsync(
+        using var socket = await TestAsync.ConnectAsync(
             new Uri(TestAsync.WebSocketUri(server.BoundEndpoint), "/event"), "test-only");
 
         await TestAsync.SendJsonAsync(socket, new { action = "get_status", echo = "must-not-answer" });
@@ -291,7 +291,7 @@ public sealed class TransportTests
             return OneBotResponse.Ok(null, request.Echo);
         }), source);
         await server.StartAsync();
-        await using var socket = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
+        using var socket = await TestAsync.ConnectAsync(TestAsync.WebSocketUri(server.BoundEndpoint), "test-only");
         try
         {
             await TestAsync.SendJsonAsync(socket, new { action = "get_status", echo = 1 });

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using System.Text.Json;
+using QQBot.Host.Configuration;
 
 namespace QQBot.Host.Logging;
 

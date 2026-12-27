@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using QQBot.Transport;
 using Xunit;
@@ -32,7 +33,7 @@ public sealed class HttpPostTransportTests
             Secret = "test-only",
             MaxRetries = 0
         }, source);
-        endpoint.StartAsync();
+        await endpoint.StartAsync();
 
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "notice", self_id = 10001L }));
         var actual = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -65,7 +66,7 @@ public sealed class HttpPostTransportTests
             Url = server.BaseAddress,
             MaxRetries = 2
         }, source, stateSink: states);
-        endpoint.StartAsync();
+        await endpoint.StartAsync();
 
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "notice" }));
         await TestAsync.WaitUntilAsync(() => states.States.Any(state => state.Kind == "http-post" && state.Connected),
@@ -96,7 +97,7 @@ public sealed class HttpPostTransportTests
             Url = server.BaseAddress,
             MaxRetries = 3
         }, source, stateSink: states);
-        endpoint.StartAsync();
+        await endpoint.StartAsync();
 
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "notice", sequence = 1 }));
         await TestAsync.WaitUntilAsync(() => states.States.Any(state => state.Kind == "http-post" && !state.Connected),
@@ -134,11 +135,11 @@ public sealed class HttpPostTransportTests
             quick.TrySetResult(operation.Clone());
             return Task.FromResult<JsonElement?>(null);
         }), states);
-        endpoint.StartAsync();
+        await endpoint.StartAsync();
 
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "message" }));
-        using var operation = await quick.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal("hello", operation.RootElement.GetProperty("reply").GetString());
+        var operation = await quick.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("hello", operation.GetProperty("reply").GetString());
         await source.PublishAsync(JsonSerializer.SerializeToElement(new { post_type = "notice" }));
         await TestAsync.WaitUntilAsync(() => states.States.Any(state => state.Kind == "http-post-quick-operation"),
             "quick-operation failure isolation");

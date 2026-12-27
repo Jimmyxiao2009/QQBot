@@ -2,6 +2,10 @@ using System.Collections.Concurrent;
 using System.Net;
 using QQBot.Host.Configuration;
 using QQBot.Transport;
+using HostHttpPostConfiguration = QQBot.Host.Configuration.HttpPostConfiguration;
+using HostReverseWebSocketConfiguration = QQBot.Host.Configuration.ReverseWebSocketConfiguration;
+using TransportHttpPostConfiguration = QQBot.Transport.HttpPostConfiguration;
+using TransportReverseWebSocketConfiguration = QQBot.Transport.ReverseWebSocketConfiguration;
 
 namespace QQBot.Host.Connections;
 
@@ -294,7 +298,7 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
         }
     }
 
-    private static ReverseWebSocketConfiguration ToTransport(ReverseWebSocketConfiguration source, string? token) => new()
+    private static TransportReverseWebSocketConfiguration ToTransport(HostReverseWebSocketConfiguration source, string? token) => new()
     {
         Id = source.Id,
         Url = source.Url,
@@ -308,13 +312,13 @@ public sealed class UnifiedOneBotConnection : IOneBotConnection
         MaxMessageBytes = 1024 * 1024
     };
 
-    private static HttpPostConfiguration ToTransport(HttpPostConfiguration source, string? token)
+    private static TransportHttpPostConfiguration ToTransport(HostHttpPostConfiguration source, string? token)
     {
         // HTTP POST retries are finite because retrying inline blocks delivery of later events.
         // POST-specific semantics: zero means no retry (unlike reverse WebSocket's unlimited retry).
         if (source.Retry.MaxAttempts > 10)
             throw new InvalidOperationException("HTTP POST retry.maxAttempts must be between 0 and 10; zero disables retries.");
-        return new HttpPostConfiguration
+        return new TransportHttpPostConfiguration
         {
             Id = source.Id,
             Url = source.Url,
